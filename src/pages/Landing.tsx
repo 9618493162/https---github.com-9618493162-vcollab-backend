@@ -103,14 +103,33 @@ export default function Landing() {
             transition={{ duration: 0.5, delay: 0.2 }}
             className="mt-16 relative"
           >
-            <div className="bg-gradient-to-br from-gray-900 to-gray-800 rounded-2xl shadow-2xl p-8 aspect-video max-w-5xl mx-auto">
+            <div className="bg-gradient-to-br from-gray-50 to-white rounded-2xl shadow-2xl p-8 aspect-video max-w-5xl mx-auto border border-gray-200">
               <div className="grid grid-cols-3 gap-4 h-full">
                 {[...Array(6)].map((_, i) => (
                   <div
                     key={i}
-                    className="bg-gradient-to-br from-blue-500/20 to-indigo-500/20 rounded-lg border border-white/10"
-                  />
+                    className="bg-gradient-to-br from-blue-100 to-indigo-100 rounded-lg border border-blue-200/50 flex items-center justify-center group hover:from-blue-200 hover:to-indigo-200 transition-all duration-300"
+                  >
+                    <div className="text-center">
+                      <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-indigo-500 rounded-full mx-auto mb-2 flex items-center justify-center group-hover:scale-110 transition-transform">
+                        <div className="w-6 h-6 bg-white rounded-full flex items-center justify-center">
+                          <div className="w-3 h-3 bg-blue-500 rounded-full"></div>
+                        </div>
+                      </div>
+                      <div className="text-xs text-blue-600 font-medium">
+                        {i === 0 ? 'You' : `User ${i}`}
+                      </div>
+                    </div>
+                  </div>
                 ))}
+              </div>
+              <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2">
+                <div className="bg-white/90 backdrop-blur-sm rounded-full px-4 py-2 shadow-lg border border-gray-200">
+                  <div className="flex items-center space-x-2">
+                    <div className="w-3 h-3 bg-green-500 rounded-full animate-pulse"></div>
+                    <span className="text-sm font-medium text-gray-700">Live Meeting Preview</span>
+                  </div>
+                </div>
               </div>
             </div>
           </motion.div>
