@@ -28,13 +28,9 @@ export default function Register() {
       return
     }
 
-    if (formData.password.length < 6) {
-      setValidationError('Password must be at least 6 characters')
-      return
-    }
-
-    if (!/\d/.test(formData.password)) {
-      setValidationError('Password must contain at least one number')
+    const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&#])[A-Za-z\d@$!%*?&#]{8,}$/
+    if (!passwordRegex.test(formData.password)) {
+      setValidationError('Password must be at least 8 characters with uppercase, lowercase, number and special character (@$!%*?&#)')
       return
     }
 
@@ -151,7 +147,7 @@ export default function Register() {
                 value={formData.password}
                 onChange={handleChange}
                 className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition"
-                placeholder="At least 6 characters with 1 number"
+                placeholder="Min 8 chars: uppercase, lowercase, number, special char"
               />
             </div>
 
