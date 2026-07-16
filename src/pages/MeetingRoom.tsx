@@ -17,6 +17,9 @@ import ControlBar from '../components/meeting/ControlBar'
 import ChatPanel from '../components/meeting/ChatPanel'
 import ParticipantsPanel from '../components/meeting/ParticipantsPanel'
 
+// Sprint 3 — AI Copilot
+import AICopilot from '../components/ai/AICopilot'
+
 // ── Network quality polling ──────────────────────────────────────────────────
 function rttToQuality(rtt: number): NetworkStats['quality'] {
   if (rtt < 80)  return 'excellent'
@@ -68,6 +71,7 @@ export default function MeetingRoom() {
   const [localStream, setLocalStream] = useState<MediaStream | null>(null)
   const [remoteStreams, setRemoteStreams] = useState<Map<string, MediaStream>>(new Map())
   const [messages, setMessages] = useState<any[]>([])
+  const [isAIOpen, setIsAIOpen] = useState(false)
 
   // Network quality polling interval ref
   const networkPollRef = useRef<ReturnType<typeof setInterval> | null>(null)
@@ -311,7 +315,7 @@ export default function MeetingRoom() {
   }
 
   const totalParticipants = participants.length + 1
-  const sidePanel = isChatOpen || isParticipantsOpen
+  const sidePanel = isChatOpen || isParticipantsOpen || isAIOpen
 
   return (
     <div className="h-screen flex flex-col bg-gray-950 overflow-hidden">
@@ -414,7 +418,7 @@ export default function MeetingRoom() {
               animate={{ width: 340, opacity: 1 }}
               exit={{ width: 0, opacity: 0 }}
               transition={{ duration: 0.2 }}
-              className="flex-shrink-0 bg-gray-900 border-l border-gray-800 overflow-hidden"
+              className="flex-shrink-0 bg-gray-900 border-l border-gray-800 overflow-hidden hidden md:block"
             >
               <div className="w-[340px] h-full flex flex-col">
                 {isChatOpen && (
@@ -425,23 +429,20 @@ export default function MeetingRoom() {
                     onClose={toggleChat}
                   />
                 )}
-                {isParticipantsOpen && !isChatOpen && (
+                {isParticipantsOpen && !isChatOpen && !isAIOpen && (
                   <ParticipantsPanel
                     participants={[
-                      {
-                        id: user?.id || 'local',
-                        userId: user?.id || 'local',
-                        userName: user?.fullName || 'You',
-                        isHost: true,
-                        isMuted,
-                        isVideoOff,
-                        isHandRaised,
-                        isScreenSharing,
-                        joinedAt: new Date().toISOString(),
-                      },
+                      { id: user?.id || 'local', userId: user?.id || 'local', userName: user?.fullName || 'You', isHost: true, isMuted, isVideoOff, isHandRaised, isScreenSharing, joinedAt: new Date().toISOString() },
                       ...participants,
                     ]}
                     onClose={toggleParticipants}
+                  />
+                )}
+                {isAIOpen && !isChatOpen && (
+                  <AICopilot
+                    meetingTitle={currentMeeting?.title || 'Meeting'}
+                    currentUserName={user?.fullName || 'You'}
+                    onClose={() => setIsAIOpen(false)}
                   />
                 )}
               </div>
@@ -451,7 +452,7 @@ export default function MeetingRoom() {
 
         {/* Mobile slide-up panels */}
         <AnimatePresence>
-          {(isChatOpen || isParticipantsOpen) && (
+          {(isChatOpen || isParticipantsOpen || isAIOpen) && (
             <motion.div
               className="md:hidden fixed inset-0 z-50"
               initial={{ opacity: 0 }}
@@ -460,7 +461,7 @@ export default function MeetingRoom() {
             >
               <div
                 className="absolute inset-0 bg-black/60"
-                onClick={isChatOpen ? toggleChat : toggleParticipants}
+                onClick={() => { if (isChatOpen) toggleChat(); else if (isParticipantsOpen) toggleParticipants(); else setIsAIOpen(false) }}
               />
               <motion.div
                 className="absolute bottom-0 left-0 right-0 h-3/4 bg-gray-900 rounded-t-2xl overflow-hidden"
@@ -469,30 +470,23 @@ export default function MeetingRoom() {
                 exit={{ y: '100%' }}
                 transition={{ type: 'spring', damping: 30, stiffness: 300 }}
               >
-                {isChatOpen ? (
-                  <ChatPanel
-                    messages={messages}
-                    onSendMessage={handleSendMessage}
-                    currentUserId={user?.id || ''}
-                    onClose={toggleChat}
-                  />
-                ) : (
+                {isChatOpen && (
+                  <ChatPanel messages={messages} onSendMessage={handleSendMessage} currentUserId={user?.id || ''} onClose={toggleChat} />
+                )}
+                {isParticipantsOpen && !isChatOpen && (
                   <ParticipantsPanel
                     participants={[
-                      {
-                        id: user?.id || 'local',
-                        userId: user?.id || 'local',
-                        userName: user?.fullName || 'You',
-                        isHost: true,
-                        isMuted,
-                        isVideoOff,
-                        isHandRaised,
-                        isScreenSharing,
-                        joinedAt: new Date().toISOString(),
-                      },
+                      { id: user?.id || 'local', userId: user?.id || 'local', userName: user?.fullName || 'You', isHost: true, isMuted, isVideoOff, isHandRaised, isScreenSharing, joinedAt: new Date().toISOString() },
                       ...participants,
                     ]}
                     onClose={toggleParticipants}
+                  />
+                )}
+                {isAIOpen && !isChatOpen && !isParticipantsOpen && (
+                  <AICopilot
+                    meetingTitle={currentMeeting?.title || 'Meeting'}
+                    currentUserName={user?.fullName || 'You'}
+                    onClose={() => setIsAIOpen(false)}
                   />
                 )}
               </motion.div>
@@ -525,6 +519,8 @@ export default function MeetingRoom() {
           onSetViewMode={setViewMode}
           onSendReaction={handleSendReaction}
           onEndCall={handleEndCall}
+          isAIOpen={isAIOpen}
+          onToggleAI={() => { setIsAIOpen(v => !v); if (isChatOpen) toggleChat(); if (isParticipantsOpen) toggleParticipants() }}
         />
       </div>
     </div>

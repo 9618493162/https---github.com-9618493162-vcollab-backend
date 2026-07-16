@@ -69,6 +69,14 @@ const Icons = {
       <path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/>
     </svg>
   ),
+  AI: () => (
+    <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+      <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14H9V8h2v8zm4 0h-2V8h2v8z"/>
+      <path d="M9 8h2v8H9zm4 0h2v8h-2z" opacity="0"/>
+      <circle cx="12" cy="12" r="3"/>
+      <path d="M12 1L9 5h6zM12 23l3-4H9zM1 12l4 3V9zM23 12l-4-3v6z"/>
+    </svg>
+  ),
 }
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -101,6 +109,8 @@ interface Props {
   onSetViewMode: (mode: ViewMode) => void
   onSendReaction: (emoji: EmojiType) => void
   onEndCall: () => void
+  isAIOpen: boolean
+  onToggleAI: () => void
 }
 
 // ── Sub-component: IconButton ─────────────────────────────────────────────────
@@ -167,6 +177,7 @@ export default function ControlBar({
   networkQuality, activeReactions, meetingId, participantCount,
   onToggleMute, onToggleVideo, onToggleScreen, onToggleHand,
   onToggleChat, onToggleParticipants, onSetViewMode, onSendReaction, onEndCall,
+  isAIOpen, onToggleAI,
 }: Props) {
   const [showMeetingInfo, setShowMeetingInfo] = useState(false)
 
@@ -245,6 +256,11 @@ export default function ControlBar({
           {/* Participants */}
           <Btn onClick={onToggleParticipants} active={isParticipantsOpen} title="Participants">
             <Icons.Participants />
+          </Btn>
+
+          {/* AI Copilot */}
+          <Btn onClick={onToggleAI} active={isAIOpen} title="AI Copilot">
+            <span className="text-lg leading-none">✨</span>
           </Btn>
         </div>
 
