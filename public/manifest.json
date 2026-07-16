@@ -1,0 +1,39 @@
+{
+  "name": "VCollab - Video Conferencing",
+  "short_name": "VCollab",
+  "description": "Professional video conferencing platform with HD quality calls, real-time chat, and collaboration tools",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#111827",
+  "theme_color": "#2563eb",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon-512.png", 
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any"
+    }
+  ],
+  "categories": ["business", "productivity", "communication"],
+  "screenshots": [
+    {
+      "src": "/screenshot-mobile.png",
+      "type": "image/png",
+      "sizes": "720x1280",
+      "form_factor": "narrow"
+    },
+    {
+      "src": "/screenshot-desktop.png",
+      "type": "image/png", 
+      "sizes": "1920x1080",
+      "form_factor": "wide"
+    }
+  ]
+}

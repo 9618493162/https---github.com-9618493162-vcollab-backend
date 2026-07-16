@@ -13,6 +13,8 @@ import Register from './pages/Register'
 import Dashboard from './pages/Dashboard'
 import MeetingRoom from './pages/MeetingRoom'
 import AuthCallback from './pages/AuthCallback'
+import ForgotPassword from './pages/ForgotPassword'
+import ResetPassword from './pages/ResetPassword'
 
 // Components
 import ProtectedRoute from './components/ProtectedRoute'
@@ -40,6 +42,8 @@ function App() {
             path="/register"
             element={isAuthenticated ? <Navigate to="/dashboard" /> : <Register />}
           />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
         </Route>
 
         {/* OAuth Callback */}
