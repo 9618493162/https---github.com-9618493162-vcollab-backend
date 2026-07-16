@@ -7,7 +7,7 @@ import { useUIStore } from '../store/uiStore'
 export default function AuthCallback() {
   const navigate = useNavigate()
   const { showToast } = useUIStore()
-  const authStore = useAuthStore()
+  const { setOAuthUser } = useAuthStore()
 
   useEffect(() => {
     handleCallback()
@@ -16,28 +16,24 @@ export default function AuthCallback() {
   const handleCallback = async () => {
     try {
       const session = await handleOAuthCallback()
-      
+
       if (session) {
-        // Save to auth store
-        authStore.user = {
-          id: session.user.id,
-          fullName: session.user.fullName || 'User',
-          email: session.user.email || '',
-          avatar: session.user.avatar,
-          createdAt: new Date().toISOString(),
-        }
-        authStore.accessToken = session.accessToken
-        authStore.refreshToken = session.refreshToken
-        authStore.isAuthenticated = true
-        
-        // Save to localStorage
-        localStorage.setItem('accessToken', session.accessToken)
-        localStorage.setItem('refreshToken', session.refreshToken || '')
-        localStorage.setItem('user', JSON.stringify(authStore.user))
-        
+        // Use the proper Zustand action — never mutate store directly
+        setOAuthUser({
+          user: {
+            id: session.user.id,
+            fullName: session.user.fullName || session.user.email?.split('@')[0] || 'User',
+            email: session.user.email || '',
+            avatar: session.user.avatar,
+            createdAt: new Date().toISOString(),
+          },
+          accessToken: session.accessToken,
+          refreshToken: session.refreshToken || '',
+        })
+
         showToast({
           type: 'success',
-          message: `Welcome ${session.user.fullName}! You are now signed in.`,
+          message: `Welcome ${session.user.fullName || 'back'}!`,
         })
         navigate('/dashboard')
       } else {
@@ -47,11 +43,11 @@ export default function AuthCallback() {
         })
         navigate('/login')
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('OAuth callback error:', error)
       showToast({
         type: 'error',
-        message: 'Sign-in failed. Please try again.',
+        message: error?.message || 'Sign-in failed. Please try again.',
       })
       navigate('/login')
     }
@@ -61,8 +57,8 @@ export default function AuthCallback() {
     <div className="min-h-screen flex items-center justify-center bg-gray-50">
       <div className="text-center">
         <div className="inline-block animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-600 mb-4"></div>
-        <p className="text-gray-600 text-lg">Completing sign-in...</p>
-        <p className="text-gray-400 text-sm mt-2">Please wait</p>
+        <p className="text-gray-600 text-lg font-medium">Completing sign-in...</p>
+        <p className="text-gray-400 text-sm mt-2">Please wait a moment</p>
       </div>
     </div>
   )

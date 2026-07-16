@@ -3,6 +3,12 @@ import { persist } from 'zustand/middleware'
 import { User, LoginCredentials, RegisterData } from '../types'
 import authService from '../services/auth'
 
+interface OAuthUserData {
+  user: User
+  accessToken: string
+  refreshToken: string
+}
+
 interface AuthStore {
   user: User | null
   accessToken: string | null
@@ -15,12 +21,13 @@ interface AuthStore {
   register: (data: RegisterData) => Promise<void>
   logout: () => Promise<void>
   loadUser: () => Promise<void>
+  setOAuthUser: (data: OAuthUserData) => void
   clearError: () => void
 }
 
 export const useAuthStore = create<AuthStore>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       user: null,
       accessToken: null,
       refreshToken: null,
@@ -32,7 +39,6 @@ export const useAuthStore = create<AuthStore>()(
         set({ isLoading: true, error: null })
         try {
           const response = await authService.login(credentials)
-          
           const { user, accessToken, refreshToken } = response
 
           localStorage.setItem('accessToken', accessToken)
@@ -44,6 +50,7 @@ export const useAuthStore = create<AuthStore>()(
             refreshToken,
             isAuthenticated: true,
             isLoading: false,
+            error: null,
           })
         } catch (error: any) {
           set({
@@ -58,7 +65,6 @@ export const useAuthStore = create<AuthStore>()(
         set({ isLoading: true, error: null })
         try {
           const response = await authService.register(data)
-          
           const { user, accessToken, refreshToken } = response
 
           localStorage.setItem('accessToken', accessToken)
@@ -70,6 +76,7 @@ export const useAuthStore = create<AuthStore>()(
             refreshToken,
             isAuthenticated: true,
             isLoading: false,
+            error: null,
           })
         } catch (error: any) {
           set({
@@ -80,10 +87,26 @@ export const useAuthStore = create<AuthStore>()(
         }
       },
 
+      // Used by OAuth callback (Google/GitHub) - proper Zustand set
+      setOAuthUser: ({ user, accessToken, refreshToken }) => {
+        localStorage.setItem('accessToken', accessToken)
+        localStorage.setItem('refreshToken', refreshToken)
+        set({
+          user,
+          accessToken,
+          refreshToken,
+          isAuthenticated: true,
+          isLoading: false,
+          error: null,
+        })
+      },
+
       logout: async () => {
         try {
           await authService.logout()
         } finally {
+          localStorage.removeItem('accessToken')
+          localStorage.removeItem('refreshToken')
           set({
             user: null,
             accessToken: null,
@@ -101,22 +124,29 @@ export const useAuthStore = create<AuthStore>()(
           return
         }
 
+        // If we already have a user in the store (persisted), keep them
+        // and try to refresh in the background — don't wipe the session on failure
+        const currentUser = get().user
+        if (currentUser) {
+          set({ isAuthenticated: true, accessToken: token })
+        }
+
         try {
           const user = await authService.getProfile()
-          set({
-            user,
-            accessToken: token,
-            isAuthenticated: true,
-          })
+          set({ user, accessToken: token, isAuthenticated: true })
         } catch (error) {
-          set({
-            user: null,
-            accessToken: null,
-            refreshToken: null,
-            isAuthenticated: false,
-          })
-          localStorage.removeItem('accessToken')
-          localStorage.removeItem('refreshToken')
+          // Only log out if we had no cached user
+          if (!currentUser) {
+            localStorage.removeItem('accessToken')
+            localStorage.removeItem('refreshToken')
+            set({
+              user: null,
+              accessToken: null,
+              refreshToken: null,
+              isAuthenticated: false,
+            })
+          }
+          // If we had a cached user, keep them authenticated with stale data
         }
       },
 
