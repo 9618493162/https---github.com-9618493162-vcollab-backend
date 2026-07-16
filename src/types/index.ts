@@ -37,7 +37,7 @@ export interface Meeting {
   scheduledDate?: string
   scheduledTime?: string
   type: 'instant' | 'scheduled'
-  status: 'waiting' | 'active' | 'ended'
+  status: 'waiting' | 'active' | 'ended' | 'scheduled'
   participants: Participant[]
   createdAt: string
 }
