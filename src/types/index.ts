@@ -53,6 +53,7 @@ export interface Participant {
   isHandRaised: boolean
   isScreenSharing: boolean
   joinedAt: string
+  networkQuality?: 'excellent' | 'good' | 'fair' | 'poor'
 }
 
 // Chat types
@@ -65,6 +66,27 @@ export interface ChatMessage {
   type: 'text' | 'file'
   fileUrl?: string
   fileName?: string
+}
+
+// Sprint 2 — Emoji Reaction
+export type EmojiType = '👍' | '❤️' | '😂' | '😮' | '👏' | '🎉' | '🔥' | '💯'
+
+export interface EmojiReaction {
+  id: string
+  userId: string
+  userName: string
+  emoji: EmojiType
+  timestamp: number
+}
+
+// Sprint 2 — Network Quality
+export type NetworkQuality = 'excellent' | 'good' | 'fair' | 'poor' | 'unknown'
+
+export interface NetworkStats {
+  quality: NetworkQuality
+  rtt?: number        // round-trip time in ms
+  packetLoss?: number // percentage 0-100
+  bitrate?: number    // kbps
 }
 
 // Meeting room types

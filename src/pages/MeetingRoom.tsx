@@ -1,125 +1,159 @@
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState, useCallback, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
+import { motion, AnimatePresence } from 'framer-motion'
 import { useMeetingStore } from '../store/meetingStore'
 import { useAuthStore } from '../store/authStore'
 import { useUIStore } from '../store/uiStore'
 import socketService from '../services/socket'
 import meetingsService from '../services/meetings'
 import webrtcService from '../services/webrtc'
+import { EmojiType, EmojiReaction, NetworkStats } from '../types'
+
+// Sprint 2 components
+import GalleryView from '../components/meeting/GalleryView'
+import SpeakerView from '../components/meeting/SpeakerView'
+import FloatingSelfView from '../components/meeting/FloatingSelfView'
+import ControlBar from '../components/meeting/ControlBar'
 import ChatPanel from '../components/meeting/ChatPanel'
 import ParticipantsPanel from '../components/meeting/ParticipantsPanel'
-import {
-  MicrophoneIcon,
-  VideoCameraIcon,
-  PhoneXMarkIcon,
-  ChatBubbleLeftIcon,
-  UserGroupIcon,
-  ArrowsPointingOutIcon,
-  XMarkIcon,
-} from '@heroicons/react/24/solid'
-import {
-  MicrophoneIcon as MicOffIcon,
-  VideoCameraSlashIcon,
-} from '@heroicons/react/24/outline'
+
+// ── Network quality polling ──────────────────────────────────────────────────
+function rttToQuality(rtt: number): NetworkStats['quality'] {
+  if (rtt < 80)  return 'excellent'
+  if (rtt < 200) return 'good'
+  if (rtt < 400) return 'fair'
+  return 'poor'
+}
 
 export default function MeetingRoom() {
   const { meetingId } = useParams<{ meetingId: string }>()
   const navigate = useNavigate()
   const { user } = useAuthStore()
   const { showToast } = useUIStore()
+
   const {
     currentMeeting,
     participants,
+    viewMode,
+    activeSpeakerId,
     isMuted,
     isVideoOff,
+    isScreenSharing,
+    isHandRaised,
     isChatOpen,
     isParticipantsOpen,
-    toggleMute,
-    toggleVideo,
-    toggleChat,
-    toggleParticipants,
+    unreadCount,
+    activeReactions,
+    networkStats,
     setCurrentMeeting,
     addParticipant,
+    removeParticipant,
+    updateParticipant,
+    setViewMode,
+    setActiveSpeaker,
+    toggleMute,
+    toggleVideo,
+    toggleScreenShare,
+    toggleHandRaise,
+    toggleChat,
+    toggleParticipants,
+    incrementUnread,
+    addReaction,
+    removeReaction,
+    setNetworkStats,
     reset,
   } = useMeetingStore()
 
   const [isLoading, setIsLoading] = useState(true)
   const [localStream, setLocalStream] = useState<MediaStream | null>(null)
   const [remoteStreams, setRemoteStreams] = useState<Map<string, MediaStream>>(new Map())
-  const [isScreenSharing, setIsScreenSharing] = useState(false)
   const [messages, setMessages] = useState<any[]>([])
-  const localVideoRef = useRef<HTMLVideoElement>(null)
 
+  // Network quality polling interval ref
+  const networkPollRef = useRef<ReturnType<typeof setInterval> | null>(null)
+
+  // ── Network quality polling ────────────────────────────────────────────────
+  const startNetworkPolling = useCallback(() => {
+    networkPollRef.current = setInterval(async () => {
+      try {
+        const connections = (webrtcService as any).peerConnections as Map<string, RTCPeerConnection>
+        if (!connections || connections.size === 0) return
+
+        const [, pc] = [...connections.entries()][0]
+        const stats = await pc.getStats()
+
+        stats.forEach((report: any) => {
+          if (report.type === 'candidate-pair' && report.state === 'succeeded') {
+            const rtt = report.currentRoundTripTime ? report.currentRoundTripTime * 1000 : 0
+            const quality = rttToQuality(rtt)
+            setNetworkStats({ quality, rtt })
+          }
+        })
+      } catch {
+        // Ignore — no peers yet
+      }
+    }, 5000)
+  }, [setNetworkStats])
+
+  // ── Join meeting ──────────────────────────────────────────────────────────
   useEffect(() => {
     joinMeeting()
     return () => {
+      if (networkPollRef.current) clearInterval(networkPollRef.current)
       leaveMeeting()
     }
   }, [meetingId])
 
   const joinMeeting = async () => {
-    try {
-      if (!meetingId) {
-        showToast({ type: 'error', message: 'Invalid meeting ID' })
-        navigate('/dashboard')
-        return
-      }
+    if (!meetingId) {
+      showToast({ type: 'error', message: 'Invalid meeting ID' })
+      navigate('/dashboard')
+      return
+    }
 
-      // Join meeting via API
+    try {
       const result = await meetingsService.joinMeeting(meetingId)
       setCurrentMeeting(result.meeting)
 
-      // Connect socket
       const socket = socketService.connect()
-      
-      // Initialize WebRTC
       webrtcService.setSocket(socket)
-      
+
       webrtcService.setCallbacks({
         onLocalStream: (stream) => {
           setLocalStream(stream)
-          if (localVideoRef.current) {
-            localVideoRef.current.srcObject = stream
-            localVideoRef.current.play().catch(e => console.error('Video play error:', e))
-          }
         },
         onRemoteStream: (userId, stream) => {
-          console.log('Remote stream received from:', userId)
-          setRemoteStreams(prev => {
-            const newMap = new Map(prev)
-            newMap.set(userId, stream)
-            return newMap
+          setRemoteStreams((prev) => {
+            const next = new Map(prev)
+            next.set(userId, stream)
+            return next
           })
+          // Auto-set as active speaker in speaker view
+          setActiveSpeaker(userId)
         },
         onPeerDisconnected: (userId) => {
-          console.log('Peer disconnected:', userId)
-          setRemoteStreams(prev => {
-            const newMap = new Map(prev)
-            newMap.delete(userId)
-            return newMap
+          setRemoteStreams((prev) => {
+            const next = new Map(prev)
+            next.delete(userId)
+            return next
           })
-        }
+        },
       })
-      
-      // Start local camera/microphone
+
+      // Start camera/mic
       try {
         await webrtcService.startLocalStream()
-      } catch (error) {
-        console.warn('Could not access camera/microphone:', error)
-        showToast({
-          type: 'warning',
-          message: 'Could not access camera/microphone. You can still join audio-only.'
-        })
+      } catch {
+        showToast({ type: 'warning', message: 'No camera/mic — joining audio-only' })
       }
-      
-      // Join room via Socket.IO (fix: use 'join-room' instead of 'join-meeting')
+
       socket.emit('join-room', meetingId, user?.id, user?.fullName)
 
-      // Listen for participants
-      socket.on('user-connected', (userId, userName) => {
+      // ── Socket event listeners ───────────────────────────────────────────
+      socket.on('user-connected', (userId: string, userName: string) => {
         addParticipant({
           id: userId,
-          userId: userId,
+          userId,
           userName: userName || 'Guest',
           isHost: false,
           isMuted: false,
@@ -128,380 +162,392 @@ export default function MeetingRoom() {
           isScreenSharing: false,
           joinedAt: new Date().toISOString(),
         })
-        showToast({
-          type: 'info',
-          message: `${userName} joined`,
-        })
+        showToast({ type: 'info', message: `${userName} joined` })
       })
 
-      socket.on('user-disconnected', () => {
-        showToast({
-          type: 'info',
-          message: 'A participant left',
-        })
+      socket.on('user-disconnected', (userId: string) => {
+        removeParticipant(userId)
+        showToast({ type: 'info', message: 'A participant left' })
       })
 
-      // Chat messages
-      socket.on('receive-message', (message) => {
-        setMessages(prev => [...prev, message])
+      socket.on('receive-message', (message: any) => {
+        setMessages((prev) => [...prev, message])
+        incrementUnread()
       })
 
+      socket.on('user-audio-toggle', (userId: string, enabled: boolean) => {
+        updateParticipant(userId, { isMuted: !enabled })
+      })
+
+      socket.on('user-video-toggle', (userId: string, enabled: boolean) => {
+        updateParticipant(userId, { isVideoOff: !enabled })
+      })
+
+      socket.on('user-screen-share-started', (userId: string) => {
+        updateParticipant(userId, { isScreenSharing: true })
+        setActiveSpeaker(userId)
+      })
+
+      socket.on('user-screen-share-stopped', (userId: string) => {
+        updateParticipant(userId, { isScreenSharing: false })
+      })
+
+      socket.on('hand-raised', (data: { userId: string; userName: string; raised: boolean }) => {
+        updateParticipant(data.userId, { isHandRaised: data.raised })
+        if (data.raised) {
+          showToast({ type: 'info', message: `✋ ${data.userName} raised their hand` })
+        }
+      })
+
+      socket.on('reaction-sent', (data: { userId: string; userName: string; emoji: EmojiType; id: string }) => {
+        const reaction: EmojiReaction = {
+          id: data.id,
+          userId: data.userId,
+          userName: data.userName,
+          emoji: data.emoji,
+          timestamp: Date.now(),
+        }
+        addReaction(reaction)
+        setTimeout(() => removeReaction(reaction.id), 3000)
+      })
+
+      startNetworkPolling()
       setIsLoading(false)
-      showToast({
-        type: 'success',
-        message: 'Joined meeting successfully',
-      })
-    } catch (error: any) {
-      showToast({
-        type: 'error',
-        message: error.response?.data?.message || 'Failed to join meeting',
-      })
+      showToast({ type: 'success', message: 'Joined meeting' })
+    } catch (err: any) {
+      showToast({ type: 'error', message: err?.response?.data?.message || 'Failed to join' })
       navigate('/dashboard')
     }
   }
 
-  const leaveMeeting = () => {
-    if (meetingId) {
-      socketService.emit('leave-room', meetingId)
-    }
+  const leaveMeeting = useCallback(() => {
+    if (meetingId) socketService.emit('leave-room', meetingId)
     webrtcService.cleanup()
     socketService.disconnect()
     reset()
-  }
+  }, [meetingId])
 
-  const handleEndCall = () => {
-    if (window.confirm('Are you sure you want to leave the meeting?')) {
-      leaveMeeting()
-      navigate('/dashboard')
-    }
-  }
-
+  // ── Control handlers ──────────────────────────────────────────────────────
   const handleToggleMute = () => {
-    webrtcService.toggleAudio(!isMuted)
+    const next = !isMuted
+    webrtcService.toggleAudio(!next)
     toggleMute()
-    if (meetingId) {
-      socketService.emit('toggle-audio', meetingId, !isMuted)
-    }
+    socketService.emit('toggle-audio', meetingId, !next)
   }
 
   const handleToggleVideo = () => {
-    webrtcService.toggleVideo(!isVideoOff)
+    const next = !isVideoOff
+    webrtcService.toggleVideo(!next)
     toggleVideo()
-    if (meetingId) {
-      socketService.emit('toggle-video', meetingId, !isVideoOff)
-    }
+    socketService.emit('toggle-video', meetingId, !next)
   }
 
-  const handleScreenShare = async () => {
+  const handleToggleScreen = async () => {
     try {
       if (isScreenSharing) {
         webrtcService.stopScreenShare()
-        setIsScreenSharing(false)
-        if (meetingId) {
-          socketService.emit('screen-share-stopped', meetingId, user?.id)
-        }
-        showToast({ type: 'success', message: 'Screen sharing stopped' })
+        toggleScreenShare()
+        socketService.emit('screen-share-stopped', meetingId, user?.id)
+        showToast({ type: 'info', message: 'Screen sharing stopped' })
       } else {
         await webrtcService.shareScreen()
-        setIsScreenSharing(true)
-        if (meetingId) {
-          socketService.emit('screen-share-started', meetingId, user?.id)
-        }
+        toggleScreenShare()
+        socketService.emit('screen-share-started', meetingId, user?.id)
         showToast({ type: 'success', message: 'Screen sharing started' })
       }
-    } catch (error) {
-      console.error('Screen share error:', error)
-      showToast({ type: 'error', message: 'Failed to share screen' })
+    } catch {
+      showToast({ type: 'error', message: 'Could not share screen' })
     }
+  }
+
+  const handleToggleHand = () => {
+    const next = !isHandRaised
+    toggleHandRaise()
+    socketService.emit('hand-raised', { userId: user?.id, userName: user?.fullName, raised: next }, meetingId)
+    showToast({ type: 'info', message: next ? '✋ Hand raised' : 'Hand lowered' })
+  }
+
+  const handleSendReaction = (emoji: EmojiType) => {
+    const reaction: EmojiReaction = {
+      id: `${user?.id}-${Date.now()}`,
+      userId: user?.id || '',
+      userName: user?.fullName || 'You',
+      emoji,
+      timestamp: Date.now(),
+    }
+    // Show locally immediately
+    addReaction(reaction)
+    setTimeout(() => removeReaction(reaction.id), 3000)
+    // Broadcast to others
+    socketService.emit('reaction-sent', { ...reaction }, meetingId)
   }
 
   const handleSendMessage = (text: string) => {
     const message = {
       id: Date.now().toString(),
-      userId: user?.id,
-      userName: user?.fullName,
+      senderId: user?.id,
+      senderName: user?.fullName,
       text,
       timestamp: new Date().toISOString(),
+      type: 'text',
     }
-    if (meetingId) {
-      socketService.emit('send-message', message, meetingId)
-    }
-    setMessages(prev => [...prev, message])
+    socketService.emit('send-message', message, meetingId)
+    setMessages((prev) => [...prev, message])
   }
 
+  const handleEndCall = () => {
+    leaveMeeting()
+    navigate('/dashboard')
+  }
+
+  // ── Loading screen ────────────────────────────────────────────────────────
   if (isLoading) {
     return (
-      <div className="h-screen flex items-center justify-center bg-gray-900">
-        <div className="text-white text-xl">Loading meeting...</div>
+      <div className="h-screen flex flex-col items-center justify-center bg-gray-950 gap-4">
+        <div className="w-12 h-12 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
+        <p className="text-gray-400 text-sm">Joining meeting…</p>
       </div>
     )
   }
 
+  const totalParticipants = participants.length + 1
+  const sidePanel = isChatOpen || isParticipantsOpen
+
   return (
-    <div className="h-screen flex bg-gray-900">
-      {/* Main Meeting Area */}
-      <div className="flex-1 flex flex-col">
-        {/* Meeting Header - Mobile Optimized */}
-        <header className="bg-gray-800 px-4 py-3 sm:px-6 sm:py-4 flex items-center justify-between border-b border-gray-700">
-          <div className="min-w-0 flex-1">
-            <h1 className="text-white font-semibold text-base sm:text-lg truncate">
-              {currentMeeting?.title || 'Meeting Room'}
+    <div className="h-screen flex flex-col bg-gray-950 overflow-hidden">
+
+      {/* ── Header ─────────────────────────────────────────────────────────── */}
+      <header className="flex-shrink-0 bg-gray-900 border-b border-gray-800 px-4 py-2 flex items-center justify-between">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-7 h-7 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-lg flex items-center justify-center flex-shrink-0">
+            <span className="text-white font-bold text-sm">V</span>
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-white font-semibold text-sm truncate">
+              {currentMeeting?.title || 'Meeting'}
             </h1>
-            <p className="text-gray-400 text-xs sm:text-sm truncate">
-              ID: {meetingId}
+            <p className="text-gray-500 text-xs">
+              {totalParticipants} participant{totalParticipants !== 1 ? 's' : ''}
             </p>
           </div>
-          <div className="flex items-center space-x-2 sm:space-x-4 flex-shrink-0">
-            <div className="text-gray-400 text-xs sm:text-sm whitespace-nowrap">
-              {participants.length + 1} participant{participants.length !== 0 ? 's' : ''}
-            </div>
-            {/* Mobile menu button for additional options */}
-            <button 
-              className="md:hidden p-2 text-gray-400 hover:text-white"
-              onClick={() => {/* Could add mobile menu here */}}
-            >
-              <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                <path d="M10 6a2 2 0 110-4 2 2 0 010 4zM10 12a2 2 0 110-4 2 2 0 010 4zM10 18a2 2 0 110-4 2 2 0 010 4z" />
-              </svg>
-            </button>
-          </div>
-        </header>
+        </div>
 
-        {/* Video Grid */}
-        <main className="flex-1 flex items-center justify-center p-2 sm:p-6 overflow-auto">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2 sm:gap-4 max-w-7xl w-full">
-            {/* Self Video */}
-            <div className="relative aspect-video bg-gray-800 rounded-lg sm:rounded-xl overflow-hidden min-h-[120px] sm:min-h-[200px]">
-              {localStream && !isVideoOff ? (
-                <video
-                  ref={localVideoRef}
-                  autoPlay
-                  playsInline
-                  muted
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <div className="w-12 h-12 sm:w-24 sm:h-24 rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center">
-                    <span className="text-white font-bold text-lg sm:text-3xl">
-                      {user?.fullName?.charAt(0).toUpperCase()}
-                    </span>
-                  </div>
-                </div>
-              )}
-              <div className="absolute bottom-2 left-2 sm:bottom-3 sm:left-3 bg-black/70 px-2 py-1 rounded text-xs sm:text-sm">
-                <span className="text-white font-medium">You</span>
-              </div>
-              {isMuted && (
-                <div className="absolute top-2 right-2 sm:top-3 sm:right-3 bg-red-600 p-1.5 sm:p-2 rounded-full">
-                  <MicOffIcon className="w-3 h-3 sm:w-4 sm:h-4 text-white" />
-                </div>
-              )}
-              {isScreenSharing && (
-                <div className="absolute top-2 left-2 sm:top-3 sm:left-3 bg-green-600 px-2 py-1 rounded text-xs">
-                  <span className="text-white font-medium">Sharing Screen</span>
-                </div>
-              )}
-            </div>
+        {/* Meeting duration timer */}
+        <MeetingTimer />
+      </header>
 
-            {/* Remote Videos */}
-            {Array.from(remoteStreams.entries()).map(([userId, stream]) => {
-              const participant = participants.find(p => p.userId === userId)
-              return (
-                <div
-                  key={userId}
-                  className="relative aspect-video bg-gray-800 rounded-lg sm:rounded-xl overflow-hidden min-h-[120px] sm:min-h-[200px]"
+      {/* ── Main area ──────────────────────────────────────────────────────── */}
+      <div className="flex-1 flex min-h-0 relative">
+
+        {/* Video area */}
+        <div className="flex-1 flex flex-col min-w-0 relative">
+          {viewMode === 'gallery' ? (
+            <GalleryView
+              localUserId={user?.id || ''}
+              localUserName={user?.fullName || 'You'}
+              localStream={localStream}
+              isMuted={isMuted}
+              isVideoOff={isVideoOff}
+              isHandRaised={isHandRaised}
+              isScreenSharing={isScreenSharing}
+              participants={participants}
+              remoteStreams={remoteStreams}
+              activeSpeakerId={activeSpeakerId}
+            />
+          ) : (
+            <SpeakerView
+              localUserId={user?.id || ''}
+              localUserName={user?.fullName || 'You'}
+              localStream={localStream}
+              isMuted={isMuted}
+              isVideoOff={isVideoOff}
+              isHandRaised={isHandRaised}
+              isScreenSharing={isScreenSharing}
+              participants={participants}
+              remoteStreams={remoteStreams}
+              activeSpeakerId={activeSpeakerId}
+              onSetActiveSpeaker={setActiveSpeaker}
+            />
+          )}
+
+          {/* Floating self-view — only visible in speaker view when local is not active speaker */}
+          {viewMode === 'speaker' && activeSpeakerId && activeSpeakerId !== user?.id && (
+            <FloatingSelfView
+              stream={localStream}
+              userName={user?.fullName || 'You'}
+              isVideoOff={isVideoOff}
+              isMuted={isMuted}
+            />
+          )}
+
+          {/* Emoji reactions overlay (rendered inside video area) */}
+          <div className="absolute inset-0 pointer-events-none">
+            <AnimatePresence>
+              {activeReactions.map((r) => (
+                <motion.div
+                  key={r.id}
+                  className="absolute"
+                  style={{ left: `${10 + (r.timestamp % 80)}%`, bottom: '80px' }}
+                  initial={{ y: 0, opacity: 1, scale: 0.5 }}
+                  animate={{ y: -200, opacity: 0, scale: 1.4 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 2.2, ease: 'easeOut' }}
                 >
-                  <video
-                    autoPlay
-                    playsInline
-                    ref={(el) => {
-                      if (el && el.srcObject !== stream) {
-                        el.srcObject = stream
-                        el.play().catch(e => console.error('Remote video play error:', e))
-                      }
-                    }}
-                    className="w-full h-full object-cover"
-                  />
-                  <div className="absolute bottom-2 left-2 sm:bottom-3 sm:left-3 bg-black/70 px-2 py-1 rounded text-xs sm:text-sm">
-                    <span className="text-white font-medium">
-                      {participant?.userName || 'Participant'}
+                  <div className="flex flex-col items-center">
+                    <span className="text-4xl drop-shadow-lg">{r.emoji}</span>
+                    <span className="text-white text-xs bg-black/50 px-1.5 py-0.5 rounded mt-1 whitespace-nowrap">
+                      {r.userName}
                     </span>
                   </div>
-                  {participant?.isMuted && (
-                    <div className="absolute top-2 right-2 sm:top-3 sm:right-3 bg-red-600 p-1.5 sm:p-2 rounded-full">
-                      <MicOffIcon className="w-3 h-3 sm:w-4 sm:h-4 text-white" />
-                    </div>
-                  )}
-                </div>
-              )
-            })}
+                </motion.div>
+              ))}
+            </AnimatePresence>
+          </div>
+        </div>
 
-            {/* Placeholder participants (if no video yet) */}
-            {participants.filter(p => !remoteStreams.has(p.userId)).map((participant) => (
-              <div
-                key={participant.id}
-                className="relative aspect-video bg-gray-800 rounded-lg sm:rounded-xl overflow-hidden min-h-[120px] sm:min-h-[200px]"
-              >
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <div className="w-12 h-12 sm:w-24 sm:h-24 rounded-full bg-gradient-to-br from-purple-600 to-pink-600 flex items-center justify-center">
-                    <span className="text-white font-bold text-lg sm:text-3xl">
-                      {participant.userName?.charAt(0).toUpperCase()}
-                    </span>
-                  </div>
-                </div>
-                <div className="absolute bottom-2 left-2 sm:bottom-3 sm:left-3 bg-black/70 px-2 py-1 rounded text-xs sm:text-sm">
-                  <span className="text-white font-medium">{participant.userName}</span>
-                </div>
-                {participant.isMuted && (
-                  <div className="absolute top-2 right-2 sm:top-3 sm:right-3 bg-red-600 p-1.5 sm:p-2 rounded-full">
-                    <MicOffIcon className="w-3 h-3 sm:w-4 sm:h-4 text-white" />
-                  </div>
+        {/* ── Side panels ──────────────────────────────────────────────────── */}
+        <AnimatePresence>
+          {sidePanel && (
+            <motion.div
+              key="panel"
+              initial={{ width: 0, opacity: 0 }}
+              animate={{ width: 340, opacity: 1 }}
+              exit={{ width: 0, opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              className="flex-shrink-0 bg-gray-900 border-l border-gray-800 overflow-hidden"
+            >
+              <div className="w-[340px] h-full flex flex-col">
+                {isChatOpen && (
+                  <ChatPanel
+                    messages={messages}
+                    onSendMessage={handleSendMessage}
+                    currentUserId={user?.id || ''}
+                    onClose={toggleChat}
+                  />
+                )}
+                {isParticipantsOpen && !isChatOpen && (
+                  <ParticipantsPanel
+                    participants={[
+                      {
+                        id: user?.id || 'local',
+                        userId: user?.id || 'local',
+                        userName: user?.fullName || 'You',
+                        isHost: true,
+                        isMuted,
+                        isVideoOff,
+                        isHandRaised,
+                        isScreenSharing,
+                        joinedAt: new Date().toISOString(),
+                      },
+                      ...participants,
+                    ]}
+                    onClose={toggleParticipants}
+                  />
                 )}
               </div>
-            ))}
-          </div>
-        </main>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
-        {/* Control Bar - Mobile Optimized */}
-        <div className="bg-gray-800 px-4 py-3 sm:px-6 sm:py-4 border-t border-gray-700">
-          <div className="flex items-center justify-center space-x-2 sm:space-x-4">
-            {/* Mute Button */}
-            <button
-              onClick={handleToggleMute}
-              className={`p-3 sm:p-4 rounded-full transition touch-manipulation ${
-                isMuted
-                  ? 'bg-red-600 hover:bg-red-700 active:bg-red-800'
-                  : 'bg-gray-700 hover:bg-gray-600 active:bg-gray-500'
-              }`}
-              title={isMuted ? 'Unmute' : 'Mute'}
+        {/* Mobile slide-up panels */}
+        <AnimatePresence>
+          {(isChatOpen || isParticipantsOpen) && (
+            <motion.div
+              className="md:hidden fixed inset-0 z-50"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
             >
-              {isMuted ? (
-                <MicOffIcon className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
-              ) : (
-                <MicrophoneIcon className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
-              )}
-            </button>
-
-            {/* Video Button */}
-            <button
-              onClick={handleToggleVideo}
-              className={`p-3 sm:p-4 rounded-full transition touch-manipulation ${
-                isVideoOff
-                  ? 'bg-red-600 hover:bg-red-700 active:bg-red-800'
-                  : 'bg-gray-700 hover:bg-gray-600 active:bg-gray-500'
-              }`}
-              title={isVideoOff ? 'Start Video' : 'Stop Video'}
-            >
-              {isVideoOff ? (
-                <VideoCameraSlashIcon className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
-              ) : (
-                <VideoCameraIcon className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
-              )}
-            </button>
-
-            {/* Screen Share Button - Hidden on small mobile */}
-            <button
-              onClick={handleScreenShare}
-              className={`hidden sm:block p-3 sm:p-4 rounded-full transition touch-manipulation ${
-                isScreenSharing
-                  ? 'bg-green-600 hover:bg-green-700 active:bg-green-800'
-                  : 'bg-gray-700 hover:bg-gray-600 active:bg-gray-500'
-              }`}
-              title={isScreenSharing ? 'Stop Sharing' : 'Share Screen'}
-            >
-              {isScreenSharing ? (
-                <XMarkIcon className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
-              ) : (
-                <ArrowsPointingOutIcon className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
-              )}
-            </button>
-
-            {/* End Call Button */}
-            <button
-              onClick={handleEndCall}
-              className="p-3 sm:p-4 rounded-full bg-red-600 hover:bg-red-700 active:bg-red-800 transition touch-manipulation"
-              title="Leave Meeting"
-            >
-              <PhoneXMarkIcon className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
-            </button>
-
-            {/* Chat Button */}
-            <button
-              onClick={toggleChat}
-              className={`relative p-3 sm:p-4 rounded-full transition touch-manipulation ${
-                isChatOpen
-                  ? 'bg-blue-600 hover:bg-blue-700 active:bg-blue-800'
-                  : 'bg-gray-700 hover:bg-gray-600 active:bg-gray-500'
-              }`}
-              title="Chat"
-            >
-              <ChatBubbleLeftIcon className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
-              {messages.length > 0 && !isChatOpen && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 rounded-full flex items-center justify-center">
-                  <span className="text-white text-xs font-bold">
-                    {messages.length > 9 ? '9+' : messages.length}
-                  </span>
-                </span>
-              )}
-            </button>
-
-            {/* Participants Button */}
-            <button
-              onClick={toggleParticipants}
-              className={`p-3 sm:p-4 rounded-full transition touch-manipulation ${
-                isParticipantsOpen
-                  ? 'bg-blue-600 hover:bg-blue-700 active:bg-blue-800'
-                  : 'bg-gray-700 hover:bg-gray-600 active:bg-gray-500'
-              }`}
-              title="Participants"
-            >
-              <UserGroupIcon className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
-            </button>
-          </div>
-        </div>
+              <div
+                className="absolute inset-0 bg-black/60"
+                onClick={isChatOpen ? toggleChat : toggleParticipants}
+              />
+              <motion.div
+                className="absolute bottom-0 left-0 right-0 h-3/4 bg-gray-900 rounded-t-2xl overflow-hidden"
+                initial={{ y: '100%' }}
+                animate={{ y: 0 }}
+                exit={{ y: '100%' }}
+                transition={{ type: 'spring', damping: 30, stiffness: 300 }}
+              >
+                {isChatOpen ? (
+                  <ChatPanel
+                    messages={messages}
+                    onSendMessage={handleSendMessage}
+                    currentUserId={user?.id || ''}
+                    onClose={toggleChat}
+                  />
+                ) : (
+                  <ParticipantsPanel
+                    participants={[
+                      {
+                        id: user?.id || 'local',
+                        userId: user?.id || 'local',
+                        userName: user?.fullName || 'You',
+                        isHost: true,
+                        isMuted,
+                        isVideoOff,
+                        isHandRaised,
+                        isScreenSharing,
+                        joinedAt: new Date().toISOString(),
+                      },
+                      ...participants,
+                    ]}
+                    onClose={toggleParticipants}
+                  />
+                )}
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
-      {/* Chat Panel - Mobile Optimized */}
-      {isChatOpen && (
-        <div className="fixed inset-0 md:relative md:inset-auto z-50 md:z-auto">
-          <div className="absolute inset-0 bg-black bg-opacity-50 md:hidden" onClick={toggleChat}></div>
-          <div className="absolute bottom-0 left-0 right-0 h-3/4 md:relative md:h-full md:w-96 bg-gray-800 transform transition-transform duration-300 ease-in-out">
-            <ChatPanel
-              messages={messages}
-              onSendMessage={handleSendMessage}
-              currentUserId={user?.id || ''}
-              onClose={toggleChat}
-            />
-          </div>
-        </div>
-      )}
-
-      {/* Participants Panel - Mobile Optimized */}
-      {isParticipantsOpen && (
-        <div className="fixed inset-0 md:relative md:inset-auto z-50 md:z-auto">
-          <div className="absolute inset-0 bg-black bg-opacity-50 md:hidden" onClick={toggleParticipants}></div>
-          <div className="absolute bottom-0 left-0 right-0 h-3/4 md:relative md:h-full md:w-80 bg-gray-800 transform transition-transform duration-300 ease-in-out">
-            <ParticipantsPanel
-              participants={[
-                {
-                  id: user?.id || '',
-                  userId: user?.id || '',
-                  userName: user?.fullName || 'You',
-                  isHost: true,
-                  isMuted,
-                  isVideoOff,
-                  isHandRaised: false,
-                  isScreenSharing: isScreenSharing,
-                  joinedAt: new Date().toISOString(),
-                },
-                ...participants,
-              ]}
-              onClose={toggleParticipants}
-            />
-          </div>
-        </div>
-      )}
+      {/* ── Control Bar ────────────────────────────────────────────────────── */}
+      <div className="flex-shrink-0 relative">
+        <ControlBar
+          isMuted={isMuted}
+          isVideoOff={isVideoOff}
+          isScreenSharing={isScreenSharing}
+          isHandRaised={isHandRaised}
+          viewMode={viewMode}
+          isChatOpen={isChatOpen}
+          isParticipantsOpen={isParticipantsOpen}
+          unreadCount={unreadCount}
+          networkQuality={networkStats.quality}
+          activeReactions={activeReactions}
+          meetingId={meetingId || ''}
+          participantCount={totalParticipants}
+          onToggleMute={handleToggleMute}
+          onToggleVideo={handleToggleVideo}
+          onToggleScreen={handleToggleScreen}
+          onToggleHand={handleToggleHand}
+          onToggleChat={toggleChat}
+          onToggleParticipants={toggleParticipants}
+          onSetViewMode={setViewMode}
+          onSendReaction={handleSendReaction}
+          onEndCall={handleEndCall}
+        />
+      </div>
     </div>
+  )
+}
+
+// ── Meeting duration timer ─────────────────────────────────────────────────
+function MeetingTimer() {
+  const [seconds, setSeconds] = useState(0)
+
+  useEffect(() => {
+    const id = setInterval(() => setSeconds((s) => s + 1), 1000)
+    return () => clearInterval(id)
+  }, [])
+
+  const h = Math.floor(seconds / 3600)
+  const m = Math.floor((seconds % 3600) / 60)
+  const s = seconds % 60
+  const fmt = (n: number) => String(n).padStart(2, '0')
+
+  return (
+    <span className="text-gray-400 text-sm font-mono tabular-nums">
+      {h > 0 ? `${fmt(h)}:` : ''}{fmt(m)}:{fmt(s)}
+    </span>
   )
 }
