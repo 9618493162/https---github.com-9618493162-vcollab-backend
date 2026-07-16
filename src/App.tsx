@@ -1,0 +1,71 @@
+import { useEffect } from 'react'
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { useAuthStore } from './store/authStore'
+
+// Layouts
+import AuthLayout from './layouts/AuthLayout'
+import MainLayout from './layouts/MainLayout'
+
+// Pages
+import Landing from './pages/Landing'
+import Login from './pages/Login'
+import Register from './pages/Register'
+import Dashboard from './pages/Dashboard'
+import MeetingRoom from './pages/MeetingRoom'
+
+// Components
+import ProtectedRoute from './components/ProtectedRoute'
+import Toast from './components/common/Toast'
+
+function App() {
+  const { loadUser, isAuthenticated } = useAuthStore()
+
+  useEffect(() => {
+    loadUser()
+  }, [])
+
+  return (
+    <BrowserRouter>
+      <Toast />
+      <Routes>
+        {/* Public Routes */}
+        <Route element={<AuthLayout />}>
+          <Route path="/" element={<Landing />} />
+          <Route
+            path="/login"
+            element={isAuthenticated ? <Navigate to="/dashboard" /> : <Login />}
+          />
+          <Route
+            path="/register"
+            element={isAuthenticated ? <Navigate to="/dashboard" /> : <Register />}
+          />
+        </Route>
+
+        {/* Protected Routes */}
+        <Route element={<MainLayout />}>
+          <Route
+            path="/dashboard"
+            element={
+              <ProtectedRoute>
+                <Dashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/meeting/:meetingId"
+            element={
+              <ProtectedRoute>
+                <MeetingRoom />
+              </ProtectedRoute>
+            }
+          />
+        </Route>
+
+        {/* Fallback */}
+        <Route path="*" element={<Navigate to="/" />} />
+      </Routes>
+    </BrowserRouter>
+  )
+}
+
+export default App
