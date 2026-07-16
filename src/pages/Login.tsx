@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { useAuthStore } from '../store/authStore'
 import { useUIStore } from '../store/uiStore'
+import { signInWithGoogle, signInWithGitHub } from '../services/auth'
 
 export default function Login() {
   const navigate = useNavigate()
@@ -39,22 +40,28 @@ export default function Login() {
     })
   }
 
-  const handleGoogleSignIn = () => {
-    showToast({
-      type: 'info',
-      message: 'Google OAuth setup required. See OAUTH_SETUP_GUIDE.md',
-    })
-    // After setup: import { signInWithGoogle } from '../services/auth'
-    // await signInWithGoogle()
+  const handleGoogleSignIn = async () => {
+    try {
+      await signInWithGoogle()
+      // User will be redirected to Google
+    } catch (error: any) {
+      showToast({
+        type: 'error',
+        message: error.message || 'Google sign-in failed. Please configure OAuth in Supabase.',
+      })
+    }
   }
 
-  const handleGitHubSignIn = () => {
-    showToast({
-      type: 'info',
-      message: 'GitHub OAuth setup required. See OAUTH_SETUP_GUIDE.md',
-    })
-    // After setup: import { signInWithGitHub } from '../services/auth'
-    // await signInWithGitHub()
+  const handleGitHubSignIn = async () => {
+    try {
+      await signInWithGitHub()
+      // User will be redirected to GitHub
+    } catch (error: any) {
+      showToast({
+        type: 'error',
+        message: error.message || 'GitHub sign-in failed. Please configure OAuth in Supabase.',
+      })
+    }
   }
 
   return (
