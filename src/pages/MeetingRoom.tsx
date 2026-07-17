@@ -20,6 +20,9 @@ import ParticipantsPanel from '../components/meeting/ParticipantsPanel'
 // Sprint 3 — AI Copilot
 import AICopilot from '../components/ai/AICopilot'
 
+// Sprint 4 — Collaboration
+import CollabPanel from '../components/collab/CollabPanel'
+
 // ── Network quality polling ──────────────────────────────────────────────────
 function rttToQuality(rtt: number): NetworkStats['quality'] {
   if (rtt < 80)  return 'excellent'
@@ -72,6 +75,7 @@ export default function MeetingRoom() {
   const [remoteStreams, setRemoteStreams] = useState<Map<string, MediaStream>>(new Map())
   const [messages, setMessages] = useState<any[]>([])
   const [isAIOpen, setIsAIOpen] = useState(false)
+  const [isCollabOpen, setIsCollabOpen] = useState(false)
 
   // Network quality polling interval ref
   const networkPollRef = useRef<ReturnType<typeof setInterval> | null>(null)
@@ -315,7 +319,7 @@ export default function MeetingRoom() {
   }
 
   const totalParticipants = participants.length + 1
-  const sidePanel = isChatOpen || isParticipantsOpen || isAIOpen
+  const sidePanel = isChatOpen || isParticipantsOpen || isAIOpen || isCollabOpen
 
   return (
     <div className="h-screen flex flex-col bg-gray-950 overflow-hidden">
@@ -445,6 +449,14 @@ export default function MeetingRoom() {
                     onClose={() => setIsAIOpen(false)}
                   />
                 )}
+                {isCollabOpen && !isChatOpen && !isAIOpen && (
+                  <CollabPanel
+                    meetingTitle={currentMeeting?.title || 'Meeting'}
+                    currentUserName={user?.fullName || 'You'}
+                    onClose={() => setIsCollabOpen(false)}
+                    onSocketEmit={(event, data) => socketService.emit(event, data, meetingId)}
+                  />
+                )}
               </div>
             </motion.div>
           )}
@@ -461,7 +473,7 @@ export default function MeetingRoom() {
             >
               <div
                 className="absolute inset-0 bg-black/60"
-                onClick={() => { if (isChatOpen) toggleChat(); else if (isParticipantsOpen) toggleParticipants(); else setIsAIOpen(false) }}
+                onClick={() => { if (isChatOpen) toggleChat(); else if (isParticipantsOpen) toggleParticipants(); else if (isAIOpen) setIsAIOpen(false); else setIsCollabOpen(false) }}
               />
               <motion.div
                 className="absolute bottom-0 left-0 right-0 h-3/4 bg-gray-900 rounded-t-2xl overflow-hidden"
@@ -487,6 +499,14 @@ export default function MeetingRoom() {
                     meetingTitle={currentMeeting?.title || 'Meeting'}
                     currentUserName={user?.fullName || 'You'}
                     onClose={() => setIsAIOpen(false)}
+                  />
+                )}
+                {isCollabOpen && !isChatOpen && !isParticipantsOpen && !isAIOpen && (
+                  <CollabPanel
+                    meetingTitle={currentMeeting?.title || 'Meeting'}
+                    currentUserName={user?.fullName || 'You'}
+                    onClose={() => setIsCollabOpen(false)}
+                    onSocketEmit={(event, data) => socketService.emit(event, data, meetingId)}
                   />
                 )}
               </motion.div>
@@ -520,7 +540,9 @@ export default function MeetingRoom() {
           onSendReaction={handleSendReaction}
           onEndCall={handleEndCall}
           isAIOpen={isAIOpen}
-          onToggleAI={() => { setIsAIOpen(v => !v); if (isChatOpen) toggleChat(); if (isParticipantsOpen) toggleParticipants() }}
+          onToggleAI={() => { setIsAIOpen(v => !v); if (isChatOpen) toggleChat(); if (isParticipantsOpen) toggleParticipants(); if (isCollabOpen) setIsCollabOpen(false) }}
+          isCollabOpen={isCollabOpen}
+          onToggleCollab={() => { setIsCollabOpen(v => !v); if (isChatOpen) toggleChat(); if (isParticipantsOpen) toggleParticipants(); if (isAIOpen) setIsAIOpen(false) }}
         />
       </div>
     </div>

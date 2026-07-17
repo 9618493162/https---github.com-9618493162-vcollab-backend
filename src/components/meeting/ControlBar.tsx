@@ -111,6 +111,8 @@ interface Props {
   onEndCall: () => void
   isAIOpen: boolean
   onToggleAI: () => void
+  isCollabOpen: boolean
+  onToggleCollab: () => void
 }
 
 // ── Sub-component: IconButton ─────────────────────────────────────────────────
@@ -177,7 +179,7 @@ export default function ControlBar({
   networkQuality, activeReactions, meetingId, participantCount,
   onToggleMute, onToggleVideo, onToggleScreen, onToggleHand,
   onToggleChat, onToggleParticipants, onSetViewMode, onSendReaction, onEndCall,
-  isAIOpen, onToggleAI,
+  isAIOpen, onToggleAI, isCollabOpen, onToggleCollab,
 }: Props) {
   const [showMeetingInfo, setShowMeetingInfo] = useState(false)
 
@@ -261,6 +263,11 @@ export default function ControlBar({
           {/* AI Copilot */}
           <Btn onClick={onToggleAI} active={isAIOpen} title="AI Copilot">
             <span className="text-lg leading-none">✨</span>
+          </Btn>
+
+          {/* Collaboration tools */}
+          <Btn onClick={onToggleCollab} active={isCollabOpen} title="Collaboration tools">
+            <span className="text-lg leading-none">🛠</span>
           </Btn>
         </div>
 
