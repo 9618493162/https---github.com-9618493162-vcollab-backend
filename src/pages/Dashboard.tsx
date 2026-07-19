@@ -4,6 +4,7 @@ import { motion } from 'framer-motion'
 import { useAuthStore } from '../store/authStore'
 import { useUIStore } from '../store/uiStore'
 import meetingsService from '../services/meetings'
+import api from '../services/api'
 import { Meeting } from '../types'
 import {
   VideoCameraIcon,
