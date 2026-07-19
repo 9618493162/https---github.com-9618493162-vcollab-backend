@@ -16,6 +16,7 @@ import MeetingRoom from './pages/MeetingRoom'
 import MeetingRoomLiveKit from './pages/MeetingRoomLiveKit'
 import LiveKitTest from './pages/LiveKitTest'
 import DebugConfig from './pages/DebugConfig'
+import DebugAuth from './pages/DebugAuth'
 import AuthCallback from './pages/AuthCallback'
 import ForgotPassword from './pages/ForgotPassword'
 import ResetPassword from './pages/ResetPassword'
@@ -120,6 +121,10 @@ function App() {
           <Route
             path="/debug-config"
             element={<DebugConfig />}
+          />
+          <Route
+            path="/debug-auth"
+            element={<DebugAuth />}
           />
           <Route
             path="/settings"

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { useAuthStore } from '../store/authStore'
@@ -9,6 +9,17 @@ export default function Login() {
   const navigate = useNavigate()
   const { login, isLoading, error } = useAuthStore()
   const { showToast } = useUIStore()
+
+  // Clear any corrupted tokens on login page load
+  useEffect(() => {
+    const token = localStorage.getItem('accessToken')
+    if (token === 'undefined' || token === 'null' || !token || token.length < 20) {
+      console.log('Clearing corrupted auth tokens')
+      localStorage.removeItem('accessToken')
+      localStorage.removeItem('refreshToken')
+      localStorage.removeItem('auth-storage')
+    }
+  }, [])
 
   const [formData, setFormData] = useState({
     email: '',

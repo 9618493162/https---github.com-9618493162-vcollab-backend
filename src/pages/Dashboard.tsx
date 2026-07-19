@@ -38,6 +38,8 @@ export default function Dashboard() {
   const [showJoinModal, setShowJoinModal] = useState(false)
   const [joinMeetingId, setJoinMeetingId] = useState('')
   const [joinPasscode, setJoinPasscode] = useState('')
+  const [errorDetails, setErrorDetails] = useState<string | null>(null)
+  const [debugInfo, setDebugInfo] = useState<string | null>(null)
 
   useEffect(() => {
     const init = async () => {
@@ -102,6 +104,7 @@ export default function Dashboard() {
     
     try {
       setLoading(true)
+      setErrorDetails(null) // Clear previous error
       
       // Log for debugging
       console.log('🔧 API Base URL:', api.defaults.baseURL)
@@ -141,19 +144,70 @@ export default function Dashboard() {
       console.error('Error response:', error.response)
       console.error('Error data:', error.response?.data)
       
-      // Show detailed error on screen
-      const errorDetails = [
+      // Show detailed error in visible box
+      const errorText = [
+        `❌ ERROR CREATING MEETING`,
+        ``,
         `Status: ${error.response?.status || 'Unknown'}`,
         `Message: ${error.response?.data?.message || error.message || 'Unknown error'}`,
         `URL: ${error.config?.url || 'Unknown'}`,
-        `Base: ${error.config?.baseURL || 'Unknown'}`
+        `Base URL: ${error.config?.baseURL || 'Unknown'}`,
+        `Auth Token: ${localStorage.getItem('accessToken') ? 'Present' : 'Missing'}`,
+        ``,
+        `Time: ${new Date().toLocaleString()}`
       ].join('\n')
       
-      alert(`ERROR DETAILS:\n${errorDetails}`)
+      setErrorDetails(errorText)
+      alert(errorText)
       
       showToast({
         type: 'error',
         message: error.response?.data?.message || error.message || 'Failed to create meeting',
+      })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleShowDebug = () => {
+    const info = [
+      `🔍 DEBUG INFORMATION`,
+      ``,
+      `Current Time: ${new Date().toLocaleString()}`,
+      `Current URL: ${window.location.href}`,
+      `API Base URL: ${api.defaults.baseURL || 'Not set'}`,
+      `Auth Token: ${localStorage.getItem('accessToken') ? 'Present (length: ' + (localStorage.getItem('accessToken')?.length || 0) + ')' : 'Missing'}`,
+      `User: ${user?.email || 'Not logged in'}`,
+      `User ID: ${user?.id || 'N/A'}`,
+      ``,
+      `LocalStorage Keys: ${Object.keys(localStorage).join(', ')}`,
+    ].join('\n')
+    
+    setDebugInfo(info)
+    alert(info)
+  }
+
+  const handleRefreshSession = async () => {
+    try {
+      setLoading(true)
+      showToast({
+        type: 'info',
+        message: 'Refreshing session...',
+      })
+      
+      // Force logout and redirect to login
+      await useAuthStore.getState().logout()
+      
+      showToast({
+        type: 'success',
+        message: 'Please log in again',
+      })
+      
+      navigate('/login')
+    } catch (error) {
+      showToast({
+        type: 'error',
+        message: 'Failed to refresh session',
       })
     } finally {
       setLoading(false)
@@ -276,6 +330,66 @@ export default function Dashboard() {
 
   return (
     <div className="p-6 max-w-[1600px] mx-auto">
+      {/* Error Display Box */}
+      {errorDetails && (
+        <motion.div
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="mb-6 bg-red-50 dark:bg-red-900/20 border-2 border-red-500 rounded-2xl p-6"
+        >
+          <div className="flex items-start justify-between mb-4">
+            <h3 className="text-lg font-bold text-red-700 dark:text-red-400">
+              ⚠️ Error Details
+            </h3>
+            <button
+              onClick={() => setErrorDetails(null)}
+              className="text-red-600 hover:text-red-800 dark:text-red-400 dark:hover:text-red-200 font-bold"
+            >
+              ✕
+            </button>
+          </div>
+          <pre className="text-sm text-red-900 dark:text-red-100 whitespace-pre-wrap font-mono bg-white dark:bg-red-950 p-4 rounded-lg overflow-x-auto">
+            {errorDetails}
+          </pre>
+          <button
+            onClick={() => navigator.clipboard.writeText(errorDetails)}
+            className="mt-4 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg font-medium transition"
+          >
+            Copy Error Details
+          </button>
+        </motion.div>
+      )}
+
+      {/* Debug Info Box */}
+      {debugInfo && (
+        <motion.div
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="mb-6 bg-blue-50 dark:bg-blue-900/20 border-2 border-blue-500 rounded-2xl p-6"
+        >
+          <div className="flex items-start justify-between mb-4">
+            <h3 className="text-lg font-bold text-blue-700 dark:text-blue-400">
+              🔍 Debug Information
+            </h3>
+            <button
+              onClick={() => setDebugInfo(null)}
+              className="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-200 font-bold"
+            >
+              ✕
+            </button>
+          </div>
+          <pre className="text-sm text-blue-900 dark:text-blue-100 whitespace-pre-wrap font-mono bg-white dark:bg-blue-950 p-4 rounded-lg overflow-x-auto">
+            {debugInfo}
+          </pre>
+          <button
+            onClick={() => navigator.clipboard.writeText(debugInfo)}
+            className="mt-4 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition"
+          >
+            Copy Debug Info
+          </button>
+        </motion.div>
+      )}
+
       {/* Welcome Header */}
       <div className="mb-8">
         <motion.div
@@ -303,6 +417,22 @@ export default function Dashboard() {
             <PlusIcon className="w-5 h-5" />
             <span>Start Meeting</span>
           </button>
+          <div className="hidden md:flex items-center space-x-2">
+            <button
+              onClick={handleRefreshSession}
+              className="flex items-center space-x-2 bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium transition"
+              title="Refresh your login session"
+            >
+              🔄 Refresh Login
+            </button>
+            <button
+              onClick={handleShowDebug}
+              className="flex items-center space-x-2 bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-lg font-medium transition"
+              title="Show debug information"
+            >
+              🔍 Debug
+            </button>
+          </div>
         </motion.div>
       </div>
 

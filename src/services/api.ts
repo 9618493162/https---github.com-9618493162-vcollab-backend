@@ -1,7 +1,7 @@
 import axios from 'axios'
 
-// HARDCODED for production - bypassing environment variable issues
-const API_BASE_URL = 'https://vcollab-backend.vercel.app/api'
+// HARDCODED for production - using Railway backend
+const API_BASE_URL = 'https://vcollab-backend-production.up.railway.app/api'
 
 // Log the API URL being used (helpful for debugging)
 console.log('🔧 API Configuration:', {
@@ -38,7 +38,7 @@ async function tryOAuthSync(): Promise<string | null> {
 
   const apiUrls = [
     API_BASE_URL,
-    'https://vcollab-backend.vercel.app/api',
+    'https://vcollab-backend-production.up.railway.app/api',
   ]
 
   for (const base of apiUrls) {

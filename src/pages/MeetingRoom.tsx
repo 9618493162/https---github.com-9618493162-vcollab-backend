@@ -18,8 +18,7 @@ import ChatPanel from '../components/meeting/ChatPanel'
 import ParticipantsPanel from '../components/meeting/ParticipantsPanel'
 
 // Sprint 3 — AI Copilot
-import AICopilot from '../components/ai/AICopilot'
-import LiveCaptions from '../components/ai/LiveCaptions'
+import AICopilot from '../components/ai/AICopilotimport LiveCaptions from '../components/ai/LiveCaptions'
 
 // Sprint 4 — Collaboration
 import CollabPanel from '../components/collab/CollabPanel'
