@@ -21,7 +21,7 @@ import ParticipantsPanel from '../components/meeting/ParticipantsPanel'
 import AICopilot from '../components/ai/AICopilotimport LiveCaptions from '../components/ai/LiveCaptions'
 
 // Sprint 4 — Collaboration
-import CollabPanel from '../components/collab/CollabPanel'
+import CollabPanel from '../components/collab/Cohh llabPanel'
 
 // ── Network quality polling ──────────────────────────────────────────────────
 function rttToQuality(rtt: number): NetworkStats['quality'] {
