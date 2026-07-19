@@ -10,6 +10,8 @@ export const meetingsService = {
     type: 'instant' | 'scheduled'
     passcode?: string
   }) {
+    console.log('🚀 Creating meeting with API base:', api.defaults.baseURL)
+    console.log('🚀 Full URL will be:', `${api.defaults.baseURL}/meetings/create`)
     const response = await api.post('/meetings/create', data)
     return response.data
   },
