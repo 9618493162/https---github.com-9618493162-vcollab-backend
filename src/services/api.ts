@@ -1,6 +1,13 @@
 import axios from 'axios'
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://vcollab-backend-production.up.railway.app/api'
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://vcollab-backend.vercel.app/api'
+
+// Log the API URL being used (helpful for debugging)
+console.log('🔧 API Configuration:', {
+  VITE_API_URL: import.meta.env.VITE_API_URL,
+  API_BASE_URL: API_BASE_URL,
+  mode: import.meta.env.MODE
+})
 
 export const api = axios.create({
   baseURL: API_BASE_URL,
