@@ -101,6 +101,11 @@ export default function Dashboard() {
     
     try {
       setLoading(true)
+      
+      // Log for debugging
+      console.log('🔧 API Base URL:', api.defaults.baseURL)
+      console.log('🔧 Auth Token:', localStorage.getItem('accessToken') ? 'Present' : 'Missing')
+      
       const result = await meetingsService.createMeeting({
         title: meetingTitle || 'Quick Meeting',
         type: 'instant',
@@ -134,6 +139,16 @@ export default function Dashboard() {
       console.error('Failed to create meeting:', error)
       console.error('Error response:', error.response)
       console.error('Error data:', error.response?.data)
+      
+      // Show detailed error on screen
+      const errorDetails = [
+        `Status: ${error.response?.status || 'Unknown'}`,
+        `Message: ${error.response?.data?.message || error.message || 'Unknown error'}`,
+        `URL: ${error.config?.url || 'Unknown'}`,
+        `Base: ${error.config?.baseURL || 'Unknown'}`
+      ].join('\n')
+      
+      alert(`ERROR DETAILS:\n${errorDetails}`)
       
       showToast({
         type: 'error',
