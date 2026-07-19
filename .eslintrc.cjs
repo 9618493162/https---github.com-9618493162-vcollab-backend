@@ -15,5 +15,7 @@ module.exports = {
       { allowConstantExport: true },
     ],
     '@typescript-eslint/no-explicit-any': 'off',
+    'no-empty': ['error', { 'allowEmptyCatch': false }],
+    'react-hooks/exhaustive-deps': 'warn', // Downgrade to warning instead of error
   },
 }

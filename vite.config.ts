@@ -20,4 +20,22 @@ export default defineConfig({
       },
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          // Split vendor chunks for better caching
+          'react-vendor': ['react', 'react-dom', 'react-router-dom'],
+          'ui-vendor': ['framer-motion', 'zustand'],
+          'utils-vendor': ['axios', 'dompurify'],
+          'supabase-vendor': ['@supabase/supabase-js'],
+          'icons-vendor': ['@heroicons/react', 'lucide-react'],
+        },
+      },
+    },
+    // Increase chunk size warning limit
+    chunkSizeWarningLimit: 1000,
+    // Use esbuild for minification (faster, no extra dep needed)
+    minify: 'esbuild',
+  },
 })

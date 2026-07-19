@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { useAuthStore } from './store/authStore'
+import '@livekit/components-styles/index.css'
 
 // Layouts
 import AuthLayout from './layouts/AuthLayout'
@@ -12,24 +13,38 @@ import Login from './pages/Login'
 import Register from './pages/Register'
 import Dashboard from './pages/Dashboard'
 import MeetingRoom from './pages/MeetingRoom'
+import MeetingRoomLiveKit from './pages/MeetingRoomLiveKit'
+import LiveKitTest from './pages/LiveKitTest'
 import AuthCallback from './pages/AuthCallback'
 import ForgotPassword from './pages/ForgotPassword'
 import ResetPassword from './pages/ResetPassword'
+import Settings from './pages/Settings'
+import Calendar from './pages/Calendar'
 
 // Components
 import ProtectedRoute from './components/ProtectedRoute'
 import Toast from './components/common/Toast'
+import SessionTimeoutWarning from './components/security/SessionTimeoutWarning'
+import RateLimitIndicator from './components/security/RateLimitIndicator'
+import CSPMonitor from './components/security/CSPMonitor'
+import PWAInstallPrompt from './components/mobile/PWAInstallPrompt'
+import BottomNavigation from './components/mobile/BottomNavigation'
 
 function App() {
   const { loadUser, isAuthenticated } = useAuthStore()
 
   useEffect(() => {
     loadUser()
-  }, [])
+  }, [loadUser])
 
   return (
     <BrowserRouter>
       <Toast />
+      <SessionTimeoutWarning />
+      <RateLimitIndicator />
+      {import.meta.env.DEV && <CSPMonitor />}
+      <PWAInstallPrompt />
+      
       <Routes>
         {/* Public Routes */}
         <Route element={<AuthLayout />}>
@@ -67,11 +82,46 @@ function App() {
               </ProtectedRoute>
             }
           />
+          <Route
+            path="/meeting-livekit/:meetingId"
+            element={
+              <ProtectedRoute>
+                <MeetingRoomLiveKit />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/livekit-test"
+            element={
+              <ProtectedRoute>
+                <LiveKitTest />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/settings"
+            element={
+              <ProtectedRoute>
+                <Settings />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/calendar"
+            element={
+              <ProtectedRoute>
+                <Calendar />
+              </ProtectedRoute>
+            }
+          />
         </Route>
 
         {/* Fallback */}
         <Route path="*" element={<Navigate to="/" />} />
       </Routes>
+
+      {/* Mobile Bottom Navigation */}
+      {isAuthenticated && <BottomNavigation />}
     </BrowserRouter>
   )
 }

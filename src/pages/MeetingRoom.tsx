@@ -19,6 +19,7 @@ import ParticipantsPanel from '../components/meeting/ParticipantsPanel'
 
 // Sprint 3 — AI Copilot
 import AICopilot from '../components/ai/AICopilot'
+import LiveCaptions from '../components/ai/LiveCaptions'
 
 // Sprint 4 — Collaboration
 import CollabPanel from '../components/collab/CollabPanel'
@@ -76,6 +77,7 @@ export default function MeetingRoom() {
   const [messages, setMessages] = useState<any[]>([])
   const [isAIOpen, setIsAIOpen] = useState(false)
   const [isCollabOpen, setIsCollabOpen] = useState(false)
+  const [showLiveCaptions, setShowLiveCaptions] = useState(false)
 
   // Network quality polling interval ref
   const networkPollRef = useRef<ReturnType<typeof setInterval> | null>(null)
@@ -322,26 +324,69 @@ export default function MeetingRoom() {
   const sidePanel = isChatOpen || isParticipantsOpen || isAIOpen || isCollabOpen
 
   return (
-    <div className="h-screen flex flex-col bg-gray-950 overflow-hidden">
+    <div className="h-screen flex flex-col bg-gradient-to-br from-gray-950 via-gray-900 to-black overflow-hidden">
 
-      {/* ── Header ─────────────────────────────────────────────────────────── */}
-      <header className="flex-shrink-0 bg-gray-900 border-b border-gray-800 px-4 py-2 flex items-center justify-between">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-7 h-7 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-lg flex items-center justify-center flex-shrink-0">
-            <span className="text-white font-bold text-sm">V</span>
-          </div>
+      {/* ── Premium Header ─────────────────────────────────────────────────── */}
+      <header className="flex-shrink-0 bg-gray-900/80 backdrop-blur-md border-b border-gray-800/50 px-6 py-3 flex items-center justify-between shadow-lg">
+        <div className="flex items-center gap-4 min-w-0">
+          <motion.div
+            initial={{ scale: 0.8, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            className="w-10 h-10 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-xl flex items-center justify-center flex-shrink-0 shadow-lg shadow-blue-500/25"
+          >
+            <span className="text-white font-bold">V</span>
+          </motion.div>
           <div className="min-w-0">
-            <h1 className="text-white font-semibold text-sm truncate">
-              {currentMeeting?.title || 'Meeting'}
+            <h1 className="text-white font-bold text-base truncate">
+              {currentMeeting?.title || 'Meeting Room'}
             </h1>
-            <p className="text-gray-500 text-xs">
-              {totalParticipants} participant{totalParticipants !== 1 ? 's' : ''}
-            </p>
+            <div className="flex items-center gap-3 text-xs">
+              <span className="text-gray-400">
+                {totalParticipants} participant{totalParticipants !== 1 ? 's' : ''}
+              </span>
+              {/* Network quality indicator */}
+              <div className="flex items-center gap-1.5">
+                <div className={`w-2 h-2 rounded-full ${
+                  networkStats.quality === 'excellent' ? 'bg-green-500' :
+                  networkStats.quality === 'good' ? 'bg-blue-500' :
+                  networkStats.quality === 'fair' ? 'bg-yellow-500' : 'bg-red-500'
+                }`} />
+                <span className="text-gray-400 capitalize">{networkStats.quality}</span>
+              </div>
+            </div>
           </div>
         </div>
 
-        {/* Meeting duration timer */}
-        <MeetingTimer />
+        {/* Center - Meeting Timer */}
+        <div className="absolute left-1/2 transform -translate-x-1/2">
+          <MeetingTimer />
+        </div>
+
+        {/* Right - View Mode Toggle */}
+        <div className="flex items-center gap-2">
+          <div className="flex items-center bg-gray-800/50 rounded-lg p-1">
+            <button
+              onClick={() => setViewMode('gallery')}
+              className={`px-3 py-1.5 text-xs font-medium rounded transition ${
+                viewMode === 'gallery'
+                  ? 'bg-blue-600 text-white'
+                  : 'text-gray-400 hover:text-white'
+              }`}
+            >
+              Gallery
+            </button>
+            <button
+              onClick={() => setViewMode('speaker')}
+              className={`px-3 py-1.5 text-xs font-medium rounded transition ${
+                viewMode === 'speaker'
+                  ? 'bg-blue-600 text-white'
+                  : 'text-gray-400 hover:text-white'
+              }`}
+            >
+              Speaker
+            </button>
+          </div>
+        </div>
       </header>
 
       {/* ── Main area ──────────────────────────────────────────────────────── */}
@@ -446,6 +491,8 @@ export default function MeetingRoom() {
                   <AICopilot
                     meetingTitle={currentMeeting?.title || 'Meeting'}
                     currentUserName={user?.fullName || 'You'}
+                    participantCount={totalParticipants}
+                    messageCount={messages.length}
                     onClose={() => setIsAIOpen(false)}
                   />
                 )}
@@ -498,6 +545,8 @@ export default function MeetingRoom() {
                   <AICopilot
                     meetingTitle={currentMeeting?.title || 'Meeting'}
                     currentUserName={user?.fullName || 'You'}
+                    participantCount={totalParticipants}
+                    messageCount={messages.length}
                     onClose={() => setIsAIOpen(false)}
                   />
                 )}
@@ -543,8 +592,13 @@ export default function MeetingRoom() {
           onToggleAI={() => { setIsAIOpen(v => !v); if (isChatOpen) toggleChat(); if (isParticipantsOpen) toggleParticipants(); if (isCollabOpen) setIsCollabOpen(false) }}
           isCollabOpen={isCollabOpen}
           onToggleCollab={() => { setIsCollabOpen(v => !v); if (isChatOpen) toggleChat(); if (isParticipantsOpen) toggleParticipants(); if (isAIOpen) setIsAIOpen(false) }}
+          showLiveCaptions={showLiveCaptions}
+          onToggleCaptions={() => setShowLiveCaptions(v => !v)}
         />
       </div>
+
+      {/* ── Live Captions ────────────────────────────────────────────────── */}
+      <LiveCaptions isOpen={showLiveCaptions} onClose={() => setShowLiveCaptions(false)} />
     </div>
   )
 }

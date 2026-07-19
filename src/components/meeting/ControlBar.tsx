@@ -77,6 +77,11 @@ const Icons = {
       <path d="M12 1L9 5h6zM12 23l3-4H9zM1 12l4 3V9zM23 12l-4-3v6z"/>
     </svg>
   ),
+  CC: () => (
+    <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+      <path d="M19 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm-8 7H9.5v-.5h-2v3h2V13H11v1a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1zm5 0h-1.5v-.5h-2v3h2V13H16v1a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1z"/>
+    </svg>
+  ),
 }
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -113,6 +118,8 @@ interface Props {
   onToggleAI: () => void
   isCollabOpen: boolean
   onToggleCollab: () => void
+  showLiveCaptions?: boolean
+  onToggleCaptions?: () => void
 }
 
 // ── Sub-component: IconButton ─────────────────────────────────────────────────
@@ -127,26 +134,32 @@ function Btn({
   badge?: number
 }) {
   return (
-    <button
+    <motion.button
+      whileHover={{ scale: 1.05 }}
+      whileTap={{ scale: 0.95 }}
       onClick={onClick}
       title={title}
-      className={`relative p-3 rounded-full transition-all touch-manipulation select-none
+      className={`relative p-3.5 rounded-xl transition-all touch-manipulation select-none shadow-lg
         ${danger
-          ? 'bg-red-600 hover:bg-red-700 active:bg-red-800'
+          ? 'bg-gradient-to-br from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 shadow-red-500/25'
           : active
-            ? 'bg-blue-600 hover:bg-blue-700 active:bg-blue-800'
-            : 'bg-gray-700 hover:bg-gray-600 active:bg-gray-500'
+            ? 'bg-gradient-to-br from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 shadow-blue-500/25'
+            : 'bg-gray-800/80 backdrop-blur-sm hover:bg-gray-700/80 border border-gray-700/50'
         }`}
     >
       <span className="text-white">{children}</span>
       {badge != null && badge > 0 && (
-        <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 rounded-full flex items-center justify-center">
+        <motion.span
+          initial={{ scale: 0 }}
+          animate={{ scale: 1 }}
+          className="absolute -top-1 -right-1 w-5 h-5 bg-gradient-to-br from-red-500 to-pink-500 rounded-full flex items-center justify-center shadow-lg"
+        >
           <span className="text-white text-[10px] font-bold leading-none">
             {badge > 9 ? '9+' : badge}
           </span>
-        </span>
+        </motion.span>
       )}
-    </button>
+    </motion.button>
   )
 }
 
@@ -180,11 +193,12 @@ export default function ControlBar({
   onToggleMute, onToggleVideo, onToggleScreen, onToggleHand,
   onToggleChat, onToggleParticipants, onSetViewMode, onSendReaction, onEndCall,
   isAIOpen, onToggleAI, isCollabOpen, onToggleCollab,
+  showLiveCaptions, onToggleCaptions,
 }: Props) {
   const [showMeetingInfo, setShowMeetingInfo] = useState(false)
 
   return (
-    <div className="bg-gray-900/95 backdrop-blur-sm border-t border-gray-800 px-4 py-3">
+    <div className="bg-gray-900/95 backdrop-blur-xl border-t border-gray-800/50 px-6 py-4 shadow-2xl">
       {/* Meeting info tooltip */}
       <AnimatePresence>
         {showMeetingInfo && (
@@ -192,7 +206,7 @@ export default function ControlBar({
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 8 }}
-            className="absolute bottom-20 left-4 bg-gray-800 border border-gray-700 rounded-xl p-3 shadow-xl z-50"
+            className="absolute bottom-24 left-6 bg-gray-800/95 backdrop-blur-xl border border-gray-700/50 rounded-2xl p-4 shadow-2xl z-50"
           >
             <p className="text-gray-400 text-xs mb-1">Meeting ID</p>
             <p className="text-white font-mono font-semibold text-sm">{meetingId}</p>
@@ -205,23 +219,23 @@ export default function ControlBar({
         )}
       </AnimatePresence>
 
-      <div className="flex items-center justify-between max-w-4xl mx-auto">
+      <div className="flex items-center justify-between max-w-6xl mx-auto">
 
         {/* LEFT — meeting info + network */}
-        <div className="flex items-center gap-3 min-w-[140px]">
+        <div className="flex items-center gap-3 min-w-[160px]">
           <button
             onClick={() => setShowMeetingInfo((v) => !v)}
-            className="flex items-center gap-2 hover:bg-gray-800 px-3 py-1.5 rounded-lg transition"
+            className="flex items-center gap-2 hover:bg-gray-800/50 px-4 py-2 rounded-xl transition backdrop-blur-sm"
           >
             <NetworkIndicator quality={networkQuality} />
-            <span className="text-gray-300 text-xs font-mono truncate max-w-[80px]">
+            <span className="text-gray-300 text-xs font-mono truncate max-w-[100px]">
               {meetingId}
             </span>
           </button>
         </div>
 
         {/* CENTER — primary controls */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-3">
           {/* Mic */}
           <Btn onClick={onToggleMute} active={isMuted} title={isMuted ? 'Unmute' : 'Mute'}>
             {isMuted ? <Icons.MicOff /> : <Icons.MicOn />}
@@ -246,9 +260,15 @@ export default function ControlBar({
           <EmojiReactions activeReactions={activeReactions} onSendReaction={onSendReaction} />
 
           {/* END CALL — centre-most prominent button */}
-          <Btn onClick={onEndCall} danger title="Leave meeting">
+          <motion.button
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
+            onClick={onEndCall}
+            title="Leave meeting"
+            className="relative p-3.5 px-6 rounded-xl bg-gradient-to-br from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white font-semibold transition-all shadow-xl shadow-red-500/25 mx-2"
+          >
             <Icons.EndCall />
-          </Btn>
+          </motion.button>
 
           {/* Chat */}
           <Btn onClick={onToggleChat} active={isChatOpen} title="Chat" badge={isChatOpen ? 0 : unreadCount}>
@@ -269,10 +289,17 @@ export default function ControlBar({
           <Btn onClick={onToggleCollab} active={isCollabOpen} title="Collaboration tools">
             <span className="text-lg leading-none">🛠</span>
           </Btn>
+
+          {/* Live Captions */}
+          {onToggleCaptions && (
+            <Btn onClick={onToggleCaptions} active={showLiveCaptions} title="Live captions">
+              <Icons.CC />
+            </Btn>
+          )}
         </div>
 
         {/* RIGHT — view mode toggle */}
-        <div className="flex items-center justify-end min-w-[140px]">
+        <div className="flex items-center justify-end min-w-[160px]">
           <ViewToggle mode={viewMode} onChange={onSetViewMode} />
         </div>
       </div>

@@ -44,10 +44,26 @@ export default function Register() {
       showToast({ type: 'success', message: 'Account created! Welcome to VCollab.' })
       navigate('/dashboard')
     } catch (error: any) {
-      showToast({
-        type: 'error',
-        message: error.response?.data?.message || 'Registration failed',
-      })
+      const errorMessage = error.response?.data?.message || error.message || 'Registration failed'
+      
+      console.log('Registration error:', errorMessage) // Debug log
+      
+      // Check if email already exists
+      if (errorMessage.toLowerCase().includes('already') || 
+          errorMessage.toLowerCase().includes('exist') ||
+          errorMessage.toLowerCase().includes('registered')) {
+        setValidationError('This email is already registered. Please try to login instead.')
+        showToast({
+          type: 'error',
+          message: 'Email already registered',
+        })
+      } else {
+        setValidationError(errorMessage)
+        showToast({
+          type: 'error',
+          message: errorMessage,
+        })
+      }
     }
   }
 
@@ -140,8 +156,18 @@ export default function Register() {
 
           {/* Error banner */}
           {(error || validationError) && (
-            <div className="mb-4 p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">
-              {validationError || error}
+            <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg">
+              <p className="text-red-700 text-sm font-medium mb-2">
+                {validationError || error}
+              </p>
+              {(validationError?.includes('already') || error?.includes('already')) && (
+                <Link 
+                  to="/login" 
+                  className="inline-block bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition"
+                >
+                  Go to Login →
+                </Link>
+              )}
             </div>
           )}
 

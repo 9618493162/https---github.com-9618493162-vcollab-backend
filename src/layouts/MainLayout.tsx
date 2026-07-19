@@ -1,9 +1,10 @@
 import { Outlet } from 'react-router-dom'
+import AppLayout from './AppLayout'
 
 export default function MainLayout() {
   return (
-    <div className="min-h-screen bg-gray-50">
+    <AppLayout>
       <Outlet />
-    </div>
+    </AppLayout>
   )
 }

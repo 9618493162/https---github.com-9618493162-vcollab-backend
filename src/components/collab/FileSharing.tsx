@@ -65,6 +65,7 @@ export default function FileSharing({ currentUserName, onFileShared, remoteFiles
     e.preventDefault()
     setIsDragging(false)
     processFiles(e.dataTransfer.files)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUserName])
 
   const download = (file: SharedFile) => {

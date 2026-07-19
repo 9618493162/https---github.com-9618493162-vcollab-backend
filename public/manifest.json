@@ -1,39 +1,42 @@
 {
-  "name": "VCollab - Video Conferencing",
-  "short_name": "VCollab",
-  "description": "Professional video conferencing platform with HD quality calls, real-time chat, and collaboration tools",
+  "name": "vCollab - Video Collaboration Platform",
+  "short_name": "vCollab",
+  "description": "Professional video collaboration platform with AI-powered features",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#111827",
   "theme_color": "#2563eb",
-  "orientation": "portrait-primary",
+  "orientation": "any",
   "icons": [
     {
-      "src": "/icon-192.png",
-      "type": "image/png",
-      "sizes": "192x192",
-      "purpose": "maskable"
-    },
-    {
-      "src": "/icon-512.png", 
-      "type": "image/png",
-      "sizes": "512x512",
-      "purpose": "any"
+      "src": "/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
     }
   ],
-  "categories": ["business", "productivity", "communication"],
+  "categories": ["productivity", "business", "social"],
   "screenshots": [
     {
-      "src": "/screenshot-mobile.png",
-      "type": "image/png",
-      "sizes": "720x1280",
-      "form_factor": "narrow"
+      "src": "/screenshot-1.png",
+      "sizes": "1280x720",
+      "type": "image/png"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "New Meeting",
+      "short_name": "New",
+      "description": "Create a new meeting",
+      "url": "/dashboard?action=create",
+      "icons": [{ "src": "/icon-new.png", "sizes": "96x96" }]
     },
     {
-      "src": "/screenshot-desktop.png",
-      "type": "image/png", 
-      "sizes": "1920x1080",
-      "form_factor": "wide"
+      "name": "Join Meeting",
+      "short_name": "Join",
+      "description": "Join an existing meeting",
+      "url": "/dashboard?action=join",
+      "icons": [{ "src": "/icon-join.png", "sizes": "96x96" }]
     }
   ]
 }

@@ -11,10 +11,15 @@
   },
   "dependencies": {
     "@heroicons/react": "^2.1.1",
+    "@livekit/components-react": "^2.9.23",
+    "@livekit/components-styles": "^1.2.0",
     "@monaco-editor/react": "^4.7.0",
     "@supabase/supabase-js": "^2.110.7",
     "axios": "^1.6.7",
+    "dompurify": "^3.0.8",
     "framer-motion": "^11.0.5",
+    "livekit-client": "^2.20.1",
+    "lucide-react": "^0.344.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-router-dom": "^6.22.0",
@@ -22,6 +27,7 @@
     "zustand": "^4.5.0"
   },
   "devDependencies": {
+    "@types/dompurify": "^3.0.5",
     "@types/react": "^18.2.55",
     "@types/react-dom": "^18.2.19",
     "@typescript-eslint/eslint-plugin": "^6.21.0",

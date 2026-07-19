@@ -1,13 +1,21 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import LiveTranscription from './LiveTranscription'
 import MeetingSummary from './MeetingSummary'
 import ActionItems from './ActionItems'
 import AIChat from './AIChat'
+import MeetingInsightsPanel from './MeetingInsights'
+import { 
+  meetingInsightsService, 
+  smartSuggestionsService,
+  MeetingInsights,
+  MeetingSuggestion 
+} from '../../services/aiFeatures'
 
-type Tab = 'transcript' | 'summary' | 'actions' | 'chat'
+type Tab = 'transcript' | 'summary' | 'actions' | 'chat' | 'insights'
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
+  { id: 'insights',    label: 'Insights',   icon: '📊' },
   { id: 'transcript', label: 'Transcript', icon: '🎙️' },
   { id: 'summary',    label: 'Summary',    icon: '📝' },
   { id: 'actions',    label: 'Actions',    icon: '✅' },
@@ -18,11 +26,42 @@ interface Props {
   meetingTitle: string
   currentUserName: string
   onClose: () => void
+  participantCount?: number
+  messageCount?: number
 }
 
-export default function AICopilot({ meetingTitle, currentUserName, onClose }: Props) {
-  const [activeTab, setActiveTab] = useState<Tab>('transcript')
+export default function AICopilot({ 
+  meetingTitle, 
+  currentUserName, 
+  onClose,
+  participantCount = 1,
+  messageCount = 0 
+}: Props) {
+  const [activeTab, setActiveTab] = useState<Tab>('insights')
   const [transcript, setTranscript] = useState('')
+  const [insights, setInsights] = useState<MeetingInsights | null>(null)
+  const [suggestions, setSuggestions] = useState<MeetingSuggestion[]>([])
+
+  // Update insights every 5 seconds
+  useEffect(() => {
+    const updateInsights = () => {
+      // Track messages
+      if (messageCount > 0) {
+        meetingInsightsService.trackMessage()
+      }
+
+      const newInsights = meetingInsightsService.getInsights(participantCount)
+      setInsights(newInsights)
+
+      const newSuggestions = smartSuggestionsService.getSuggestions(newInsights)
+      setSuggestions(newSuggestions)
+    }
+
+    updateInsights()
+    const interval = setInterval(updateInsights, 5000)
+
+    return () => clearInterval(interval)
+  }, [participantCount, messageCount])
 
   return (
     <div className="flex flex-col h-full bg-gray-900">
@@ -45,12 +84,12 @@ export default function AICopilot({ meetingTitle, currentUserName, onClose }: Pr
       </div>
 
       {/* Tabs */}
-      <div className="flex border-b border-gray-800 bg-gray-900">
+      <div className="flex border-b border-gray-800 bg-gray-900 overflow-x-auto">
         {TABS.map(tab => (
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
-            className={`flex-1 flex flex-col items-center py-2.5 text-xs font-medium transition relative ${
+            className={`flex-1 flex flex-col items-center py-2.5 text-xs font-medium transition relative min-w-[60px] ${
               activeTab === tab.id ? 'text-white' : 'text-gray-500 hover:text-gray-300'
             }`}
           >
@@ -64,7 +103,7 @@ export default function AICopilot({ meetingTitle, currentUserName, onClose }: Pr
       </div>
 
       {/* Tab content */}
-      <div className="flex-1 min-h-0 overflow-hidden">
+      <div className="flex-1 min-h-0 overflow-y-auto p-4">
         <AnimatePresence mode="wait">
           <motion.div
             key={activeTab}
@@ -74,6 +113,9 @@ export default function AICopilot({ meetingTitle, currentUserName, onClose }: Pr
             transition={{ duration: 0.15 }}
             className="h-full"
           >
+            {activeTab === 'insights' && insights && (
+              <MeetingInsightsPanel insights={insights} suggestions={suggestions} />
+            )}
             {activeTab === 'transcript' && (
               <LiveTranscription
                 currentUserName={currentUserName}
@@ -93,13 +135,13 @@ export default function AICopilot({ meetingTitle, currentUserName, onClose }: Pr
         </AnimatePresence>
       </div>
 
-      {/* Transcript word count indicator */}
+      {/* Footer indicator */}
       {transcript.length > 0 && (
         <div className="px-4 py-2 bg-gray-800/50 border-t border-gray-800">
           <div className="flex items-center gap-2">
             <div className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
             <span className="text-gray-500 text-xs">
-              {transcript.split(' ').filter(Boolean).length} words captured · Summary & Actions use this transcript
+              {transcript.split(' ').filter(Boolean).length} words · Real-time AI analysis active
             </span>
           </div>
         </div>

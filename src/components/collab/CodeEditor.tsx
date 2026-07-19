@@ -64,7 +64,7 @@ export default function CodeEditor({ onUpdate }: Props) {
     console.log = (...args) => logs.push(args.map(String).join(' '))
     console.error = (...args) => logs.push('❌ ' + args.map(String).join(' '))
     try {
-      // eslint-disable-next-line no-new-func
+       
       new Function(code)()
       if (logs.length === 0) logs.push('✅ Code ran successfully (no output)')
     } catch (e: any) {

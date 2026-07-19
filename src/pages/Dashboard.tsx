@@ -6,26 +6,35 @@ import { useUIStore } from '../store/uiStore'
 import meetingsService from '../services/meetings'
 import { Meeting } from '../types'
 import {
-  PlusIcon,
   VideoCameraIcon,
-  ArrowRightOnRectangleIcon,
   CalendarIcon,
   ClockIcon,
   UsersIcon,
-  PhoneIcon,
-  CogIcon,
-  DocumentTextIcon,
   ChartBarIcon,
-  StarIcon,
+  FolderIcon,
+  DocumentTextIcon,
+  ArrowTrendingUpIcon,
+  SparklesIcon,
+  PlayIcon,
+  PlusIcon,
+  ArrowRightIcon,
 } from '@heroicons/react/24/outline'
+import {
+  VideoCameraIcon as VideoSolidIcon,
+  ClockIcon as ClockSolidIcon,
+  UserGroupIcon as UsersSolidIcon,
+} from '@heroicons/react/24/solid'
 
 export default function Dashboard() {
   const navigate = useNavigate()
-  const { user, logout } = useAuthStore()
+  const { user } = useAuthStore()
   const { showToast, setLoading } = useUIStore()
   const [meetings, setMeetings] = useState<Meeting[]>([])
   const [showCreateModal, setShowCreateModal] = useState(false)
   const [meetingTitle, setMeetingTitle] = useState('')
+  const [showJoinModal, setShowJoinModal] = useState(false)
+  const [joinMeetingId, setJoinMeetingId] = useState('')
+  const [joinPasscode, setJoinPasscode] = useState('')
 
   useEffect(() => {
     loadMeetings()
@@ -64,7 +73,6 @@ export default function Dashboard() {
       setShowCreateModal(false)
       setMeetingTitle('')
       
-      // Join the meeting
       navigate(`/meeting/${result.meeting.meetingId}`)
     } catch (error: any) {
       showToast({
@@ -76,311 +84,479 @@ export default function Dashboard() {
     }
   }
 
-  const handleLogout = async () => {
-    await logout()
-    navigate('/login')
+  const handleJoinMeeting = () => {
+    setShowJoinModal(true)
   }
 
-  return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Header */}
-      <header className="bg-white border-b border-gray-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            <div className="flex items-center space-x-3">
-              <div className="w-10 h-10 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-lg flex items-center justify-center">
-                <span className="text-white font-bold text-lg">V</span>
-              </div>
-              <span className="text-xl font-bold text-gray-900">VCollab</span>
-            </div>
+  const handleJoinSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    
+    if (!joinMeetingId.trim()) {
+      showToast({
+        type: 'error',
+        message: 'Please enter a meeting ID',
+      })
+      return
+    }
 
-            <div className="flex items-center space-x-4">
-              <div className="text-sm text-gray-600">
-                Welcome, <span className="font-semibold">{user?.fullName}</span>
+    try {
+      setLoading(true)
+      await meetingsService.joinMeeting(joinMeetingId, joinPasscode)
+      
+      showToast({
+        type: 'success',
+        message: 'Joining meeting...',
+      })
+      
+      setShowJoinModal(false)
+      setJoinMeetingId('')
+      setJoinPasscode('')
+      
+      navigate(`/meeting/${joinMeetingId}`)
+    } catch (error: any) {
+      showToast({
+        type: 'error',
+        message: error.response?.data?.message || 'Failed to join meeting',
+      })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const upcomingMeetings = meetings.filter(m => m.status === 'scheduled').slice(0, 3)
+  const recentMeetings = meetings.slice(0, 4)
+  const activeMeetings = meetings.filter(m => m.status === 'active')
+
+  const stats = [
+    {
+      label: 'Total Meetings',
+      value: meetings.length,
+      change: '+12%',
+      trend: 'up',
+      icon: VideoSolidIcon,
+      color: 'blue',
+    },
+    {
+      label: 'This Week',
+      value: meetings.filter(m => {
+        const weekAgo = new Date()
+        weekAgo.setDate(weekAgo.getDate() - 7)
+        return new Date(m.createdAt) > weekAgo
+      }).length,
+      change: '+8%',
+      trend: 'up',
+      icon: ClockSolidIcon,
+      color: 'green',
+    },
+    {
+      label: 'Active Now',
+      value: activeMeetings.length,
+      change: activeMeetings.length > 0 ? 'Live' : 'None',
+      trend: activeMeetings.length > 0 ? 'up' : 'neutral',
+      icon: UsersSolidIcon,
+      color: 'orange',
+    },
+    {
+      label: 'Total Hours',
+      value: Math.floor(meetings.length * 0.75),
+      change: '+15%',
+      trend: 'up',
+      icon: ChartBarIcon,
+      color: 'purple',
+    },
+  ]
+
+  const quickActions = [
+    {
+      title: 'New Meeting',
+      description: 'Start an instant meeting',
+      icon: VideoCameraIcon,
+      gradient: 'from-blue-600 to-indigo-600',
+      action: () => setShowCreateModal(true),
+    },
+    {
+      title: 'Join Meeting',
+      description: 'Enter meeting ID',
+      icon: PlayIcon,
+      gradient: 'from-green-600 to-emerald-600',
+      action: handleJoinMeeting,
+    },
+    {
+      title: 'Schedule',
+      description: 'Plan for later',
+      icon: CalendarIcon,
+      gradient: 'from-purple-600 to-pink-600',
+      action: () => navigate('/calendar'),
+    },
+    {
+      title: 'Whiteboard',
+      description: 'Collaborate visually',
+      icon: DocumentTextIcon,
+      gradient: 'from-orange-600 to-red-600',
+      action: () => navigate('/whiteboard'),
+    },
+  ]
+
+  return (
+    <div className="p-6 max-w-[1600px] mx-auto">
+      {/* Welcome Header */}
+      <div className="mb-8">
+        <motion.div
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="flex items-center justify-between"
+        >
+          <div>
+            <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">
+              Welcome back, {user?.fullName?.split(' ')[0] || 'there'}! 👋
+            </h1>
+            <p className="text-gray-600 dark:text-gray-400">
+              {new Date().toLocaleDateString('en-US', { 
+                weekday: 'long', 
+                year: 'numeric', 
+                month: 'long', 
+                day: 'numeric' 
+              })}
+            </p>
+          </div>
+          <button
+            onClick={() => setShowCreateModal(true)}
+            className="hidden md:flex items-center space-x-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white px-6 py-3 rounded-xl font-semibold shadow-lg shadow-blue-500/25 transition"
+          >
+            <PlusIcon className="w-5 h-5" />
+            <span>Start Meeting</span>
+          </button>
+        </motion.div>
+      </div>
+
+      {/* Stats Grid */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.1 }}
+        className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8"
+      >
+        {stats.map((stat) => (
+          <motion.div
+            key={stat.label}
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ delay: 0.1 }}
+            className="bg-white dark:bg-gray-800 rounded-2xl p-6 border border-gray-200 dark:border-gray-700 hover:shadow-lg transition-shadow"
+          >
+            <div className="flex items-start justify-between mb-4">
+              <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${
+                stat.color === 'blue' ? 'from-blue-500 to-blue-600' :
+                stat.color === 'green' ? 'from-green-500 to-green-600' :
+                stat.color === 'orange' ? 'from-orange-500 to-orange-600' :
+                'from-purple-500 to-purple-600'
+              } flex items-center justify-center`}>
+                <stat.icon className="w-6 h-6 text-white" />
               </div>
+              <div className={`flex items-center space-x-1 text-sm font-medium ${
+                stat.trend === 'up' ? 'text-green-600 dark:text-green-400' : 'text-gray-500 dark:text-gray-400'
+              }`}>
+                {stat.trend === 'up' && <ArrowTrendingUpIcon className="w-4 h-4" />}
+                <span>{stat.change}</span>
+              </div>
+            </div>
+            <p className="text-sm font-medium text-gray-600 dark:text-gray-400 mb-1">
+              {stat.label}
+            </p>
+            <p className="text-3xl font-bold text-gray-900 dark:text-white">
+              {stat.value}
+            </p>
+          </motion.div>
+        ))}
+      </motion.div>
+
+      {/* Quick Actions */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.2 }}
+        className="mb-8"
+      >
+        <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-4">Quick Actions</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          {quickActions.map((action) => (
+            <motion.button
+              key={action.title}
+              whileHover={{ scale: 1.02, y: -4 }}
+              whileTap={{ scale: 0.98 }}
+              onClick={action.action}
+              className="bg-white dark:bg-gray-800 rounded-2xl p-6 border border-gray-200 dark:border-gray-700 hover:shadow-xl transition-all text-left group"
+            >
+              <div className={`w-12 h-12 rounded-xl bg-gradient-to-r ${action.gradient} flex items-center justify-center mb-4 group-hover:scale-110 transition-transform`}>
+                <action.icon className="w-6 h-6 text-white" />
+              </div>
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-1">
+                {action.title}
+              </h3>
+              <p className="text-sm text-gray-600 dark:text-gray-400">
+                {action.description}
+              </p>
+            </motion.button>
+          ))}
+        </div>
+      </motion.div>
+
+      {/* Main Content Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Left Column - Meetings */}
+        <div className="lg:col-span-2 space-y-6">
+          {/* Upcoming Meetings */}
+          {upcomingMeetings.length > 0 && (
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.3 }}
+              className="bg-white dark:bg-gray-800 rounded-2xl p-6 border border-gray-200 dark:border-gray-700"
+            >
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-xl font-bold text-gray-900 dark:text-white">
+                  Upcoming Meetings
+                </h2>
+                <button
+                  onClick={() => navigate('/calendar')}
+                  className="text-sm text-blue-600 dark:text-blue-400 hover:underline font-medium"
+                >
+                  View All
+                </button>
+              </div>
+              <div className="space-y-3">
+                {upcomingMeetings.map((meeting) => (
+                  <motion.div
+                    key={meeting.id}
+                    whileHover={{ x: 4 }}
+                    onClick={() => navigate(`/meeting/${meeting.meetingId}`)}
+                    className="flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-700/50 rounded-xl cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 transition"
+                  >
+                    <div className="flex items-center space-x-3">
+                      <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-500 rounded-lg flex items-center justify-center">
+                        <VideoCameraIcon className="w-5 h-5 text-white" />
+                      </div>
+                      <div>
+                        <p className="font-semibold text-gray-900 dark:text-white">
+                          {meeting.title}
+                        </p>
+                        <p className="text-sm text-gray-500 dark:text-gray-400">
+                          {new Date(meeting.createdAt).toLocaleTimeString()}
+                        </p>
+                      </div>
+                    </div>
+                    <ArrowRightIcon className="w-5 h-5 text-gray-400" />
+                  </motion.div>
+                ))}
+              </div>
+            </motion.div>
+          )}
+
+          {/* Recent Meetings */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.4 }}
+            className="bg-white dark:bg-gray-800 rounded-2xl p-6 border border-gray-200 dark:border-gray-700"
+          >
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xl font-bold text-gray-900 dark:text-white">
+                Recent Meetings
+              </h2>
               <button
-                onClick={handleLogout}
-                className="flex items-center space-x-2 text-gray-700 hover:text-gray-900 px-4 py-2 rounded-lg hover:bg-gray-100 transition"
+                onClick={() => navigate('/meetings')}
+                className="text-sm text-blue-600 dark:text-blue-400 hover:underline font-medium"
               >
-                <ArrowRightOnRectangleIcon className="w-5 h-5" />
-                <span>Logout</span>
+                View All
               </button>
             </div>
-          </div>
-        </div>
-      </header>
 
-      {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Quick Actions */}
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 mb-6">Dashboard</h1>
-          
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            <motion.button
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              onClick={() => setShowCreateModal(true)}
-              className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white p-6 rounded-xl shadow-lg hover:shadow-xl transition flex items-center justify-between"
-            >
-              <div className="flex items-center space-x-4">
-                <div className="w-12 h-12 bg-white/20 rounded-lg flex items-center justify-center">
-                  <PlusIcon className="w-6 h-6" />
-                </div>
-                <div className="text-left">
-                  <div className="font-semibold text-lg">New Meeting</div>
-                  <div className="text-sm text-blue-100">Start instant meeting</div>
-                </div>
+            {recentMeetings.length === 0 ? (
+              <div className="text-center py-12">
+                <VideoCameraIcon className="w-16 h-16 text-gray-400 mx-auto mb-4" />
+                <p className="text-gray-600 dark:text-gray-400 mb-4">
+                  No meetings yet. Start your first meeting!
+                </p>
+                <button
+                  onClick={() => setShowCreateModal(true)}
+                  className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-6 py-3 rounded-xl font-semibold hover:shadow-lg transition"
+                >
+                  Create Your First Meeting
+                </button>
               </div>
-            </motion.button>
-
-            <motion.button
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              onClick={() => {
-                const meetingId = prompt('Enter Meeting ID:')
-                if (meetingId) navigate(`/meeting/${meetingId}`)
-              }}
-              className="bg-white border-2 border-gray-200 text-gray-900 p-6 rounded-xl shadow hover:shadow-lg transition flex items-center justify-between"
-            >
-              <div className="flex items-center space-x-4">
-                <div className="w-12 h-12 bg-gray-100 rounded-lg flex items-center justify-center">
-                  <VideoCameraIcon className="w-6 h-6 text-gray-600" />
-                </div>
-                <div className="text-left">
-                  <div className="font-semibold text-lg">Join Meeting</div>
-                  <div className="text-sm text-gray-600">Enter meeting ID</div>
-                </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {recentMeetings.map((meeting) => (
+                  <motion.div
+                    key={meeting.id}
+                    whileHover={{ scale: 1.02 }}
+                    onClick={() => navigate(`/meeting/${meeting.meetingId}`)}
+                    className="p-4 bg-gray-50 dark:bg-gray-700/50 rounded-xl cursor-pointer hover:shadow-md transition border border-gray-200 dark:border-gray-600"
+                  >
+                    <div className="flex items-start justify-between mb-3">
+                      <h3 className="font-semibold text-gray-900 dark:text-white line-clamp-1">
+                        {meeting.title}
+                      </h3>
+                      <span className={`px-2 py-1 text-xs rounded-full font-medium ${
+                        meeting.status === 'active'
+                          ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400'
+                          : meeting.status === 'ended'
+                          ? 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-400'
+                          : 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400'
+                      }`}>
+                        {meeting.status}
+                      </span>
+                    </div>
+                    <p className="text-sm text-gray-600 dark:text-gray-400 mb-3">
+                      ID: {meeting.meetingId}
+                    </p>
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs text-gray-500 dark:text-gray-500">
+                        {new Date(meeting.createdAt).toLocaleDateString()}
+                      </p>
+                      <VideoCameraIcon className="w-4 h-4 text-gray-400" />
+                    </div>
+                  </motion.div>
+                ))}
               </div>
-            </motion.button>
-
-            <motion.button
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              onClick={() => navigate('/schedule')}
-              className="bg-white border-2 border-gray-200 text-gray-900 p-6 rounded-xl shadow hover:shadow-lg transition flex items-center justify-between"
-            >
-              <div className="flex items-center space-x-4">
-                <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
-                  <CalendarIcon className="w-6 h-6 text-green-600" />
-                </div>
-                <div className="text-left">
-                  <div className="font-semibold text-lg">Schedule</div>
-                  <div className="text-sm text-gray-600">Plan future meeting</div>
-                </div>
-              </div>
-            </motion.button>
-
-            <motion.button
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              onClick={() => navigate('/phone')}
-              className="bg-white border-2 border-gray-200 text-gray-900 p-6 rounded-xl shadow hover:shadow-lg transition flex items-center justify-between"
-            >
-              <div className="flex items-center space-x-4">
-                <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
-                  <PhoneIcon className="w-6 h-6 text-purple-600" />
-                </div>
-                <div className="text-left">
-                  <div className="font-semibold text-lg">Phone</div>
-                  <div className="text-sm text-gray-600">Audio-only calls</div>
-                </div>
-              </div>
-            </motion.button>
-          </div>
+            )}
+          </motion.div>
         </div>
 
-        {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
-            <div className="flex items-center justify-between">
+        {/* Right Column - Sidebar Widgets */}
+        <div className="space-y-6">
+          {/* AI Assistant Card */}
+          <motion.div
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: 0.3 }}
+            className="bg-gradient-to-br from-purple-600 to-pink-600 rounded-2xl p-6 text-white"
+          >
+            <div className="flex items-center space-x-3 mb-4">
+              <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center backdrop-blur-sm">
+                <SparklesIcon className="w-6 h-6" />
+              </div>
               <div>
-                <p className="text-sm font-medium text-gray-600">Total Meetings</p>
-                <p className="text-2xl font-bold text-gray-900">{meetings.length}</p>
-              </div>
-              <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
-                <VideoCameraIcon className="w-6 h-6 text-blue-600" />
+                <h3 className="font-bold text-lg">AI Assistant</h3>
+                <p className="text-sm text-purple-100">Smart meeting help</p>
               </div>
             </div>
-          </div>
+            <p className="text-sm text-purple-100 mb-4">
+              Get AI-powered insights, meeting summaries, and productivity tips.
+            </p>
+            <button
+              onClick={() => navigate('/ai-assistant')}
+              className="w-full bg-white/20 hover:bg-white/30 backdrop-blur-sm text-white py-2 rounded-lg font-medium transition"
+            >
+              Try AI Features
+            </button>
+          </motion.div>
 
-          <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600">This Week</p>
-                <p className="text-2xl font-bold text-gray-900">
+          {/* Quick Stats */}
+          <motion.div
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: 0.4 }}
+            className="bg-white dark:bg-gray-800 rounded-2xl p-6 border border-gray-200 dark:border-gray-700"
+          >
+            <h3 className="font-bold text-gray-900 dark:text-white mb-4">
+              This Week's Activity
+            </h3>
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-3">
+                  <div className="w-10 h-10 bg-blue-100 dark:bg-blue-900/30 rounded-lg flex items-center justify-center">
+                    <VideoCameraIcon className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                  </div>
+                  <span className="text-sm text-gray-700 dark:text-gray-300">Meetings</span>
+                </div>
+                <span className="font-bold text-gray-900 dark:text-white">
                   {meetings.filter(m => {
                     const weekAgo = new Date()
                     weekAgo.setDate(weekAgo.getDate() - 7)
                     return new Date(m.createdAt) > weekAgo
                   }).length}
-                </p>
+                </span>
               </div>
-              <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
-                <ChartBarIcon className="w-6 h-6 text-green-600" />
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600">Active Now</p>
-                <p className="text-2xl font-bold text-gray-900">
-                  {meetings.filter(m => m.status === 'active').length}
-                </p>
-              </div>
-              <div className="w-12 h-12 bg-orange-100 rounded-lg flex items-center justify-center">
-                <UsersIcon className="w-6 h-6 text-orange-600" />
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600">Scheduled</p>
-                <p className="text-2xl font-bold text-gray-900">
-                  {meetings.filter(m => m.status === 'scheduled').length}
-                </p>
-              </div>
-              <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
-                <ClockIcon className="w-6 h-6 text-purple-600" />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Feature Tabs */}
-        <div className="mb-8">
-          <div className="border-b border-gray-200">
-            <nav className="-mb-px flex space-x-8">
-              <button className="border-b-2 border-blue-500 py-2 px-1 text-sm font-medium text-blue-600">
-                Recent Meetings
-              </button>
-              <button 
-                onClick={() => navigate('/recordings')}
-                className="border-transparent py-2 px-1 text-sm font-medium text-gray-500 hover:text-gray-700 hover:border-gray-300"
-              >
-                Recordings
-              </button>
-              <button 
-                onClick={() => navigate('/settings')}
-                className="border-transparent py-2 px-1 text-sm font-medium text-gray-500 hover:text-gray-700 hover:border-gray-300"
-              >
-                Settings
-              </button>
-            </nav>
-          </div>
-        </div>
-
-        {/* Recent Meetings */}
-        <div className="mb-8">
-          <h2 className="text-2xl font-bold text-gray-900 mb-4">Recent Meetings</h2>
-          
-          {meetings.length === 0 ? (
-            <div className="bg-white rounded-xl p-12 text-center">
-              <VideoCameraIcon className="w-16 h-16 text-gray-400 mx-auto mb-4" />
-              <p className="text-gray-600 mb-4">No meetings yet. Start your first meeting!</p>
-              <button
-                onClick={() => setShowCreateModal(true)}
-                className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-6 py-3 rounded-lg hover:opacity-90 transition font-medium"
-              >
-                Create Your First Meeting
-              </button>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {meetings.map((meeting) => (
-                <motion.div
-                  key={meeting.id}
-                  whileHover={{ scale: 1.02 }}
-                  className="bg-white rounded-xl p-6 shadow hover:shadow-lg transition cursor-pointer border border-gray-100"
-                  onClick={() => navigate(`/meeting/${meeting.meetingId}`)}
-                >
-                  <div className="flex items-start justify-between mb-3">
-                    <h3 className="font-semibold text-gray-900">{meeting.title}</h3>
-                    <span className={`px-2 py-1 text-xs rounded-full font-medium ${
-                      meeting.status === 'active'
-                        ? 'bg-green-100 text-green-700 border border-green-200'
-                        : meeting.status === 'ended'
-                        ? 'bg-gray-100 text-gray-700 border border-gray-200'
-                        : 'bg-blue-100 text-blue-700 border border-blue-200'
-                    }`}>
-                      {meeting.status}
-                    </span>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-3">
+                  <div className="w-10 h-10 bg-green-100 dark:bg-green-900/30 rounded-lg flex items-center justify-center">
+                    <ClockIcon className="w-5 h-5 text-green-600 dark:text-green-400" />
                   </div>
-                  <p className="text-sm text-gray-600 mb-3">
-                    Meeting ID: {meeting.meetingId}
-                  </p>
-                  <div className="flex items-center justify-between">
-                    <p className="text-xs text-gray-500">
-                      Created {new Date(meeting.createdAt).toLocaleDateString()}
-                    </p>
-                    <div className="flex items-center space-x-1">
-                      <VideoCameraIcon className="w-4 h-4 text-gray-400" />
-                      <span className="text-xs text-gray-500">Join</span>
-                    </div>
-                  </div>
-                </motion.div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Feature Showcase */}
-        <div className="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-2xl p-8 border border-blue-100">
-          <h2 className="text-2xl font-bold text-gray-900 mb-6 text-center">Available Features</h2>
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-            {[
-              { icon: VideoCameraIcon, name: 'HD Video', status: 'active' },
-              { icon: PhoneIcon, name: 'Audio Calls', status: 'active' },
-              { icon: DocumentTextIcon, name: 'Chat Panel', status: 'active' },
-              { icon: UsersIcon, name: 'Participants', status: 'active' },
-              { icon: StarIcon, name: 'Screen Share', status: 'active' },
-              { icon: CogIcon, name: 'Settings', status: 'coming' },
-            ].map((feature, index) => (
-              <div key={index} className="text-center">
-                <div className={`w-16 h-16 rounded-xl flex items-center justify-center mx-auto mb-3 ${
-                  feature.status === 'active' 
-                    ? 'bg-white shadow-sm border border-gray-200' 
-                    : 'bg-gray-100 border border-gray-200'
-                }`}>
-                  <feature.icon className={`w-8 h-8 ${
-                    feature.status === 'active' ? 'text-blue-600' : 'text-gray-400'
-                  }`} />
+                  <span className="text-sm text-gray-700 dark:text-gray-300">Total Hours</span>
                 </div>
-                <p className="text-sm font-medium text-gray-900">{feature.name}</p>
-                <p className={`text-xs ${
-                  feature.status === 'active' ? 'text-green-600' : 'text-gray-500'
-                }`}>
-                  {feature.status === 'active' ? '✓ Available' : 'Coming Soon'}
-                </p>
+                <span className="font-bold text-gray-900 dark:text-white">
+                  {Math.floor(meetings.length * 0.75)}h
+                </span>
               </div>
-            ))}
-          </div>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-3">
+                  <div className="w-10 h-10 bg-purple-100 dark:bg-purple-900/30 rounded-lg flex items-center justify-center">
+                    <UsersIcon className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+                  </div>
+                  <span className="text-sm text-gray-700 dark:text-gray-300">Participants</span>
+                </div>
+                <span className="font-bold text-gray-900 dark:text-white">
+                  {meetings.length * 3}
+                </span>
+              </div>
+            </div>
+          </motion.div>
+
+          {/* Storage */}
+          <motion.div
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: 0.5 }}
+            className="bg-white dark:bg-gray-800 rounded-2xl p-6 border border-gray-200 dark:border-gray-700"
+          >
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-bold text-gray-900 dark:text-white">Storage</h3>
+              <FolderIcon className="w-5 h-5 text-gray-400" />
+            </div>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-gray-600 dark:text-gray-400">Used</span>
+                <span className="font-semibold text-gray-900 dark:text-white">
+                  2.4 GB / 100 GB
+                </span>
+              </div>
+              <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+                <div className="bg-gradient-to-r from-blue-600 to-indigo-600 h-2 rounded-full" style={{ width: '2.4%' }}></div>
+              </div>
+              <button
+                onClick={() => navigate('/files')}
+                className="w-full mt-3 text-sm text-blue-600 dark:text-blue-400 hover:underline font-medium"
+              >
+                Manage Files →
+              </button>
+            </div>
+          </motion.div>
         </div>
-      </main>
+      </div>
 
       {/* Create Meeting Modal */}
       {showCreateModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
           <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="bg-white rounded-2xl p-8 max-w-md w-full"
+            exit={{ opacity: 0, scale: 0.95 }}
+            className="bg-white dark:bg-gray-800 rounded-2xl p-8 max-w-md w-full shadow-2xl border border-gray-200 dark:border-gray-700"
           >
-            <h2 className="text-2xl font-bold text-gray-900 mb-4">Create Meeting</h2>
+            <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-6">
+              Create New Meeting
+            </h2>
             <form onSubmit={handleCreateMeeting} className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                   Meeting Title (Optional)
                 </label>
                 <input
                   type="text"
                   value={meetingTitle}
                   onChange={(e) => setMeetingTitle(e.target.value)}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  className="w-full px-4 py-3 bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900 dark:text-white transition"
                   placeholder="Quick Team Sync"
                 />
               </div>
@@ -389,15 +565,79 @@ export default function Dashboard() {
                 <button
                   type="button"
                   onClick={() => setShowCreateModal(false)}
-                  className="flex-1 px-4 py-3 border border-gray-300 rounded-lg hover:bg-gray-50 transition font-medium"
+                  className="flex-1 px-4 py-3 border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-900 dark:text-white rounded-xl transition font-medium"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-4 py-3 rounded-lg hover:opacity-90 transition font-medium"
+                  className="flex-1 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white px-4 py-3 rounded-xl transition font-medium shadow-lg shadow-blue-500/25"
                 >
                   Start Meeting
+                </button>
+              </div>
+            </form>
+          </motion.div>
+        </div>
+      )}
+
+      {/* Join Meeting Modal */}
+      {showJoinModal && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.95 }}
+            className="bg-white dark:bg-gray-800 rounded-2xl p-8 max-w-md w-full shadow-2xl border border-gray-200 dark:border-gray-700"
+          >
+            <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-6">
+              Join Meeting
+            </h2>
+            <form onSubmit={handleJoinSubmit} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  Meeting ID *
+                </label>
+                <input
+                  type="text"
+                  value={joinMeetingId}
+                  onChange={(e) => setJoinMeetingId(e.target.value)}
+                  className="w-full px-4 py-3 bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900 dark:text-white transition"
+                  placeholder="Enter 6-digit code"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  Passcode (if required)
+                </label>
+                <input
+                  type="password"
+                  value={joinPasscode}
+                  onChange={(e) => setJoinPasscode(e.target.value)}
+                  className="w-full px-4 py-3 bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900 dark:text-white transition"
+                  placeholder="Optional"
+                />
+              </div>
+              
+              <div className="flex space-x-3 pt-4">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowJoinModal(false)
+                    setJoinMeetingId('')
+                    setJoinPasscode('')
+                  }}
+                  className="flex-1 px-4 py-3 border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-900 dark:text-white rounded-xl transition font-medium"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white px-4 py-3 rounded-xl transition font-medium shadow-lg shadow-green-500/25"
+                >
+                  Join Now
                 </button>
               </div>
             </form>

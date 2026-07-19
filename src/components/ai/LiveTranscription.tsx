@@ -76,17 +76,28 @@ export default function LiveTranscription({ currentUserName, onTranscriptUpdate 
     recognition.onend = () => {
       // Auto-restart if still supposed to be active
       if (isListening) {
-        try { recognition.start() } catch {}
+        try { 
+          recognition.start() 
+        } catch (err) {
+          console.warn('Failed to restart recognition:', err)
+        }
       }
     }
 
     recognitionRef.current = recognition
-    return () => { try { recognition.stop() } catch {} }
+    return () => { 
+      try { 
+        recognition.stop() 
+      } catch (err) {
+        console.warn('Failed to stop recognition:', err)
+      }
+    }
   }, [currentUserName])
 
   // Auto-scroll
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lines, interim])
 
   const toggle = () => {

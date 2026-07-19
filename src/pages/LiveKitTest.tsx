@@ -66,6 +66,56 @@ export default function LiveKitTest() {
     return response.data
   })
 
+  const testMediaPublication = () => runTest('mediaPublication', async () => {
+    // Test if browser can access camera and microphone
+    try {
+      // Check if getUserMedia is supported
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error('getUserMedia is not supported in this browser')
+      }
+
+      // Check available devices
+      const devices = await navigator.mediaDevices.enumerateDevices()
+      const videoDevices = devices.filter(d => d.kind === 'videoinput')
+      const audioDevices = devices.filter(d => d.kind === 'audioinput')
+
+      if (videoDevices.length === 0) {
+        throw new Error('No camera detected')
+      }
+      if (audioDevices.length === 0) {
+        throw new Error('No microphone detected')
+      }
+
+      // Try to get media stream (this will trigger permission prompt)
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: true,
+        audio: true
+      })
+
+      // Stop all tracks immediately (we're just testing)
+      stream.getTracks().forEach(track => track.stop())
+
+      return {
+        success: true,
+        cameras: videoDevices.length,
+        microphones: audioDevices.length,
+        cameraLabel: videoDevices[0]?.label || 'Camera (permission required to see label)',
+        microphoneLabel: audioDevices[0]?.label || 'Microphone (permission required to see label)',
+        permissions: 'Granted'
+      }
+    } catch (error: any) {
+      if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError') {
+        throw new Error('Camera/Microphone permission denied. Please allow access and try again.')
+      } else if (error.name === 'NotFoundError') {
+        throw new Error('No camera or microphone found on this device')
+      } else if (error.name === 'NotReadableError') {
+        throw new Error('Camera/Microphone is already in use by another application')
+      } else {
+        throw error
+      }
+    }
+  })
+
   const runAllTests = async () => {
     await testBackendHealth()
     await testLiveKitConfig()
@@ -74,6 +124,7 @@ export default function LiveKitTest() {
       await testJoinMeeting()
       await testLiveKitToken()
     }
+    await testMediaPublication()
   }
 
   return (
@@ -144,6 +195,13 @@ export default function LiveKitTest() {
               className="bg-blue-600 hover:bg-blue-700 disabled:bg-gray-700 px-4 py-2 rounded transition"
             >
               5. Get LiveKit Token
+            </button>
+            <button
+              onClick={testMediaPublication}
+              disabled={loading}
+              className="bg-purple-600 hover:bg-purple-700 disabled:bg-gray-700 px-4 py-2 rounded transition"
+            >
+              6. Test Camera/Mic
             </button>
             <button
               onClick={runAllTests}
