@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useAuthStore } from '../store/authStore'
 import api from '../services/api'
 
+// LiveKit Diagnostic Tool with Media Publication Test
 export default function LiveKitTest() {
   const { user } = useAuthStore()
   const [results, setResults] = useState<any>({})

@@ -18,6 +18,8 @@ import {
   PlayIcon,
   PlusIcon,
   ArrowRightIcon,
+  ClipboardDocumentIcon,
+  ShareIcon,
 } from '@heroicons/react/24/outline'
 import {
   VideoCameraIcon as VideoSolidIcon,
@@ -55,6 +57,41 @@ export default function Dashboard() {
     }
   }
 
+  const handleCopyMeetingLink = async (meetingId: string, e: React.MouseEvent) => {
+    e.stopPropagation() // Prevent navigating to meeting
+    const meetingLink = `${window.location.origin}/meeting-livekit/${meetingId}`
+    
+    try {
+      await navigator.clipboard.writeText(meetingLink)
+      showToast({
+        type: 'success',
+        message: 'Meeting link copied to clipboard!',
+      })
+    } catch (err) {
+      showToast({
+        type: 'error',
+        message: 'Failed to copy link',
+      })
+    }
+  }
+
+  const handleCopyMeetingId = async (meetingId: string, e: React.MouseEvent) => {
+    e.stopPropagation() // Prevent navigating to meeting
+    
+    try {
+      await navigator.clipboard.writeText(meetingId)
+      showToast({
+        type: 'success',
+        message: 'Meeting ID copied to clipboard!',
+      })
+    } catch (err) {
+      showToast({
+        type: 'error',
+        message: 'Failed to copy ID',
+      })
+    }
+  }
+
   const handleCreateMeeting = async (e: React.FormEvent) => {
     e.preventDefault()
     
@@ -65,19 +102,38 @@ export default function Dashboard() {
         type: 'instant',
       })
       
+      const meetingId = result.meeting.meetingId
+      const meetingLink = `${window.location.origin}/meeting-livekit/${meetingId}`
+      
       showToast({
         type: 'success',
-        message: 'Meeting created successfully!',
+        message: `Meeting created! ID: ${meetingId}`,
       })
+      
+      // Copy meeting link to clipboard
+      try {
+        await navigator.clipboard.writeText(meetingLink)
+        showToast({
+          type: 'success',
+          message: 'Meeting link copied to clipboard!',
+        })
+      } catch (err) {
+        console.warn('Failed to copy to clipboard:', err)
+      }
       
       setShowCreateModal(false)
       setMeetingTitle('')
       
-      navigate(`/meeting/${result.meeting.meetingId}`)
+      // Use LiveKit meeting room
+      navigate(`/meeting-livekit/${meetingId}`)
     } catch (error: any) {
+      console.error('Failed to create meeting:', error)
+      console.error('Error response:', error.response)
+      console.error('Error data:', error.response?.data)
+      
       showToast({
         type: 'error',
-        message: error.response?.data?.message || 'Failed to create meeting',
+        message: error.response?.data?.message || error.message || 'Failed to create meeting',
       })
     } finally {
       setLoading(false)
@@ -112,7 +168,8 @@ export default function Dashboard() {
       setJoinMeetingId('')
       setJoinPasscode('')
       
-      navigate(`/meeting/${joinMeetingId}`)
+      // Use LiveKit meeting room
+      navigate(`/meeting-livekit/${joinMeetingId}`)
     } catch (error: any) {
       showToast({
         type: 'error',
@@ -329,7 +386,7 @@ export default function Dashboard() {
                   <motion.div
                     key={meeting.id}
                     whileHover={{ x: 4 }}
-                    onClick={() => navigate(`/meeting/${meeting.meetingId}`)}
+                    onClick={() => navigate(`/meeting-livekit/${meeting.meetingId}`)}
                     className="flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-700/50 rounded-xl cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 transition"
                   >
                     <div className="flex items-center space-x-3">
@@ -390,7 +447,7 @@ export default function Dashboard() {
                   <motion.div
                     key={meeting.id}
                     whileHover={{ scale: 1.02 }}
-                    onClick={() => navigate(`/meeting/${meeting.meetingId}`)}
+                    onClick={() => navigate(`/meeting-livekit/${meeting.meetingId}`)}
                     className="p-4 bg-gray-50 dark:bg-gray-700/50 rounded-xl cursor-pointer hover:shadow-md transition border border-gray-200 dark:border-gray-600"
                   >
                     <div className="flex items-start justify-between mb-3">
@@ -407,14 +464,30 @@ export default function Dashboard() {
                         {meeting.status}
                       </span>
                     </div>
-                    <p className="text-sm text-gray-600 dark:text-gray-400 mb-3">
-                      ID: {meeting.meetingId}
-                    </p>
+                    <div className="flex items-center justify-between mb-3">
+                      <p className="text-sm text-gray-600 dark:text-gray-400">
+                        ID: {meeting.meetingId}
+                      </p>
+                      <button
+                        onClick={(e) => handleCopyMeetingId(meeting.meetingId, e)}
+                        className="p-1 hover:bg-gray-200 dark:hover:bg-gray-600 rounded transition"
+                        title="Copy Meeting ID"
+                      >
+                        <ClipboardDocumentIcon className="w-4 h-4 text-gray-500 dark:text-gray-400" />
+                      </button>
+                    </div>
                     <div className="flex items-center justify-between">
                       <p className="text-xs text-gray-500 dark:text-gray-500">
                         {new Date(meeting.createdAt).toLocaleDateString()}
                       </p>
-                      <VideoCameraIcon className="w-4 h-4 text-gray-400" />
+                      <button
+                        onClick={(e) => handleCopyMeetingLink(meeting.meetingId, e)}
+                        className="flex items-center gap-1 px-2 py-1 text-xs bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 rounded hover:bg-blue-200 dark:hover:bg-blue-900/50 transition"
+                        title="Copy Meeting Link"
+                      >
+                        <ShareIcon className="w-3 h-3" />
+                        Share
+                      </button>
                     </div>
                   </motion.div>
                 ))}

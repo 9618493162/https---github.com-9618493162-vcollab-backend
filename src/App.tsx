@@ -15,6 +15,7 @@ import Dashboard from './pages/Dashboard'
 import MeetingRoom from './pages/MeetingRoom'
 import MeetingRoomLiveKit from './pages/MeetingRoomLiveKit'
 import LiveKitTest from './pages/LiveKitTest'
+import DebugConfig from './pages/DebugConfig'
 import AuthCallback from './pages/AuthCallback'
 import ForgotPassword from './pages/ForgotPassword'
 import ResetPassword from './pages/ResetPassword'
@@ -97,6 +98,10 @@ function App() {
                 <LiveKitTest />
               </ProtectedRoute>
             }
+          />
+          <Route
+            path="/debug-config"
+            element={<DebugConfig />}
           />
           <Route
             path="/settings"
