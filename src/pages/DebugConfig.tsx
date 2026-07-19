@@ -41,7 +41,7 @@ const DebugConfig: React.FC = () => {
       <div style={{ marginTop: '20px', background: '#fff3cd', padding: '15px', borderRadius: '8px', border: '1px solid #ffc107' }}>
         <h2>⚠️ Expected Values:</h2>
         <ul>
-          <li><strong>VITE_API_URL</strong> should be: <code>https://vcollab-backend.vercel.app/api</code></li>
+          <li><strong>VITE_API_URL</strong> should be: <code>https://vcollab-backend-production.up.railway.app/api</code></li>
           <li>It must end with <code>/api</code></li>
         </ul>
       </div>

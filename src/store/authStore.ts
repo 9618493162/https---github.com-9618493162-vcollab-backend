@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { User, LoginCredentials, RegisterData } from '../types'
-import authService from '../services/auth'
+import authService, { syncOAuthSessionIfNeeded } from '../services/auth'
 
 interface OAuthUserData {
   user: User
@@ -21,6 +21,7 @@ interface AuthStore {
   register: (data: RegisterData) => Promise<void>
   logout: () => Promise<void>
   loadUser: () => Promise<void>
+  syncSession: () => Promise<void>
   setOAuthUser: (data: OAuthUserData) => void
   clearError: () => void
 }
@@ -117,6 +118,18 @@ export const useAuthStore = create<AuthStore>()(
         }
       },
 
+      syncSession: async () => {
+        const synced = await syncOAuthSessionIfNeeded()
+        if (!synced) return
+
+        set({
+          user: synced.user || get().user,
+          accessToken: synced.accessToken,
+          refreshToken: synced.refreshToken || get().refreshToken,
+          isAuthenticated: true,
+        })
+      },
+
       loadUser: async () => {
         const token = localStorage.getItem('accessToken')
         if (!token) {
@@ -124,18 +137,17 @@ export const useAuthStore = create<AuthStore>()(
           return
         }
 
-        // If we already have a user in the store (persisted), keep them
-        // and try to refresh in the background — don't wipe the session on failure
         const currentUser = get().user
         if (currentUser) {
           set({ isAuthenticated: true, accessToken: token })
         }
 
+        await get().syncSession()
+
         try {
           const user = await authService.getProfile()
-          set({ user, accessToken: token, isAuthenticated: true })
-        } catch (error) {
-          // Only log out if we had no cached user
+          set({ user, accessToken: localStorage.getItem('accessToken') || token, isAuthenticated: true })
+        } catch {
           if (!currentUser) {
             localStorage.removeItem('accessToken')
             localStorage.removeItem('refreshToken')
@@ -146,7 +158,6 @@ export const useAuthStore = create<AuthStore>()(
               isAuthenticated: false,
             })
           }
-          // If we had a cached user, keep them authenticated with stale data
         }
       },
 

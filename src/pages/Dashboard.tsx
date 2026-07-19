@@ -29,7 +29,7 @@ import {
 
 export default function Dashboard() {
   const navigate = useNavigate()
-  const { user } = useAuthStore()
+  const { user, syncSession } = useAuthStore()
   const { showToast, setLoading } = useUIStore()
   const [meetings, setMeetings] = useState<Meeting[]>([])
   const [showCreateModal, setShowCreateModal] = useState(false)
@@ -39,8 +39,12 @@ export default function Dashboard() {
   const [joinPasscode, setJoinPasscode] = useState('')
 
   useEffect(() => {
-    loadMeetings()
-  }, [])
+    const init = async () => {
+      await syncSession()
+      await loadMeetings()
+    }
+    init()
+  }, [syncSession])
 
   const loadMeetings = async () => {
     try {

@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { useAuthStore } from './store/authStore'
 import '@livekit/components-styles/index.css'
@@ -33,9 +33,23 @@ import BottomNavigation from './components/mobile/BottomNavigation'
 
 function App() {
   const { loadUser, isAuthenticated } = useAuthStore()
+  const [authReady, setAuthReady] = useState(false)
 
   useEffect(() => {
-    loadUser()
+    const initAuth = async () => {
+      if (!useAuthStore.persist.hasHydrated()) {
+        await new Promise<void>((resolve) => {
+          const unsub = useAuthStore.persist.onFinishHydration(() => {
+            unsub()
+            resolve()
+          })
+        })
+      }
+      await loadUser()
+      setAuthReady(true)
+    }
+
+    initAuth()
   }, [loadUser])
 
   return (
@@ -52,11 +66,15 @@ function App() {
           <Route path="/" element={<Landing />} />
           <Route
             path="/login"
-            element={isAuthenticated ? <Navigate to="/dashboard" /> : <Login />}
+            element={
+              authReady && isAuthenticated ? <Navigate to="/dashboard" replace /> : <Login />
+            }
           />
           <Route
             path="/register"
-            element={isAuthenticated ? <Navigate to="/dashboard" /> : <Register />}
+            element={
+              authReady && isAuthenticated ? <Navigate to="/dashboard" replace /> : <Register />
+            }
           />
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/reset-password" element={<ResetPassword />} />
