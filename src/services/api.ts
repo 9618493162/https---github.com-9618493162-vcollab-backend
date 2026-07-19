@@ -1,6 +1,7 @@
 import axios from 'axios'
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://vcollab-backend.vercel.app/api'
+// Hardcoded for production - bypassing env var issues
+const API_BASE_URL = 'https://vcollab-backend.vercel.app/api'
 
 // Log the API URL being used (helpful for debugging)
 console.log('🔧 API Configuration:', {
